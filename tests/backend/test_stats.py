@@ -98,3 +98,28 @@ def test_archived_experiment_stats_still_load(client, r, catalog, user, clock, w
     data = client.get(f"/api/stats?experiment={old.id}&figures=1").json()
     assert data["experiment_info"]["status"] == Experiment.Status.ARCHIVED
     assert data["clicks"] == 5
+
+
+def test_guardrail_pause_and_conclusive_moment_reach_the_stats_page(client, exp, r, worker):
+    counts = {f"{a}:{k}": v for a in range(8) for k, v in (("s", 20), ("f", 1980), ("n", 2000))}
+    counts.update({"0:s": 200, "0:f": 1800, "7:d": 200})
+    r.hset(store.arms_key(exp.id), mapping=counts)
+    assert worker.run_guardrail() == [7]
+    worker.snapshot()
+    data = client.get("/api/stats?figures=1").json()
+
+    assert data["arms"][7]["status"] == "paused"
+    assert [(p["arm"], p["impressions"], p["dismissals"]) for p in data["pauses"]] == [(7, 2000, 200)]
+    assert data["experiment_info"]["concluded_at"] is not None
+    assert data["experiment_info"]["conclusive_leader"] == 0
+
+
+def test_reference_run_has_the_api_shape():
+    from pathlib import Path
+
+    ref = json.loads((Path(__file__).resolve().parents[2] / "web" / "data" / "reference.json").read_text("utf-8"))
+    for key in ("arms", "leader", "experiment_info", "visitors", "pauses", "figures", "value_remaining_95"):
+        assert key in ref
+    assert len(ref["arms"]) == 8
+    for fig in ref["figures"].values():
+        go.Figure(fig)

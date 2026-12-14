@@ -123,6 +123,12 @@
         `Experiment ${stats.experiment} · ${count(stats.impressions, "impression")} · ` +
         `${count(stats.clicks, "click")} · ${count(stats.dismissals, '"not interested"', '"not interested"')} · ` +
         `${count(stats.pending, "open click window")}`;
+      if (stats.conclusive) {
+        const leader = stats.arms[stats.leader];
+        totals.textContent =
+          `Conclusive: ${leader.short_label} is the best ad (P(best) ${leader.p_best.toFixed(2)}). ` +
+          "The agent keeps serving and learning. " + totals.textContent;
+      }
     }
     refreshBeliefs();
     setInterval(refreshBeliefs, 3000);
