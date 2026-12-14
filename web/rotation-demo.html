@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ad rotation preview</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/ad-slots.css">
+  <style>
+    body { margin: 0; font: 14px system-ui, sans-serif; color: #191919; background: #fff; }
+    header { padding: 16px 24px 0; }
+    header p { color: #666; margin: 4px 0 0; max-width: 80ch; }
+    .layout { display: flex; gap: 24px; align-items: flex-start; justify-content: center; padding: 16px 24px; }
+    figure { margin: 0; }
+    .bar { height: 4px; background: #eee; border-radius: 2px; overflow: hidden; margin-bottom: 8px; }
+    .bar div { height: 100%; width: 0; background: #257de0; }
+    .middle { width: 420px; height: 260px; border: 1px dashed #bbb; border-radius: 8px; display: grid;
+              place-items: center; color: #888; margin-top: 12px; }
+    .caption { margin-top: 8px; color: #666; font-size: 12px; min-height: 1.2em; text-align: center; max-width: 240px; }
+    #log { margin: 0 24px 24px; padding: 8px 12px; background: #f6f6f6; border-radius: 6px; color: #444;
+           font: 12px ui-monospace, monospace; height: 9em; overflow: auto; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>Ad rotation preview</strong>
+    <p>Each slot shows an ad for 15 seconds, and normally both change together. Click an ad and only that
+       slot changes when you come back; the other keeps the time it had left. "Not interested" replaces
+       that ad at once. This preview picks ads at random; on the live site the server picks them with
+       Thompson sampling.</p>
+  </header>
+  <div class="layout">
+    <figure>
+      <div class="bar"><div id="left-bar"></div></div>
+      <div class="ad-slot" id="left"></div>
+      <figcaption class="caption" id="left-caption"></figcaption>
+    </figure>
+    <div class="middle">game goes here</div>
+    <figure>
+      <div class="bar"><div id="right-bar"></div></div>
+      <div class="ad-slot" id="right"></div>
+      <figcaption class="caption" id="right-caption"></figcaption>
+    </figure>
+  </div>
+  <div id="log"></div>
+  <script type="module">
+    import { AdSlots } from "./js/ad-slots.js";
+
+    const ROTATION_MS = 15000;
+    const catalog = await (await fetch("../ads/catalog.json")).json();
+    const logBox = document.getElementById("log");
+    const t0 = performance.now();
+    const log = (text) => {
+      logBox.textContent += `${((performance.now() - t0) / 1000).toFixed(1).padStart(6)} s  ${text}\n`;
+      logBox.scrollTop = logBox.scrollHeight;
+    };
+
+    // Stand-in for the API: random arms, never the arm already showing in the other slot.
+    async function nextAds({ sides, showing }) {
+      const taken = new Set(Object.values(showing).map((ad) => ad.arm));
+      const arms = catalog.arms.filter((arm) => !taken.has(arm.id)).sort(() => Math.random() - 0.5);
+      const ads = {};
+      sides.forEach((side, i) => {
+        const arm = arms[i];
+        const creative = arm.creatives[Math.floor(Math.random() * arm.creatives.length)];
+        ads[side] = {
+          arm: arm.id,
+          label: arm.label,
+          creative: `../ads/${creative.path}`,
+          href: `demo-ad.html?ad=${encodeURIComponent(arm.label)}`,
+        };
+      });
+      return ads;
+    }
+
+    const slots = new AdSlots({
+      slots: { left: document.getElementById("left"), right: document.getElementById("right") },
+      nextAds,
+      rotationMs: ROTATION_MS,
+      preload: catalog.arms.flatMap((arm) => arm.creatives.map((c) => `../ads/${c.path}`)),
+      onShow(sides, ads) {
+        for (const side of sides) document.getElementById(`${side}-caption`).textContent = ads[side].label;
+        log(`new ad: ${sides.join(" + ")}`);
+      },
+      onClick: (side, ad) => log(`click on ${side} (${ad.label})`),
+      onDismiss: (side, ad) => log(`not interested on ${side} (${ad.label})`),
+      onPause: (ads) => log(`tab hidden: paused ${ads.length} ad(s)`),
+      onResume: (ads) => log(`tab back: resumed ${ads.length} ad(s)`),
+    });
+    window.adSlots = slots; // for testing from the console
+    slots.start();
+
+    // Time-left bars
+    const bars = { left: document.getElementById("left-bar"), right: document.getElementById("right-bar") };
+    (function draw() {
+      const left = slots.timeLeft();
+      for (const side of ["left", "right"]) bars[side].style.width = `${(100 * left[side]) / ROTATION_MS}%`;
+      requestAnimationFrame(draw);
+    })();
+  </script>
+</body>
+</html>

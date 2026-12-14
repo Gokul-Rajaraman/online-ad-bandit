@@ -1,0 +1,317 @@
+{
+  "loop_seconds": 15,
+  "arms": [
+    {
+      "id": 0,
+      "slug": "wearing__classic_fade",
+      "photo_type": "wearing",
+      "style": "classic_fade",
+      "label": "Worn on feet \u00b7 Classic, fades in and out",
+      "creatives": [
+        {
+          "path": "creatives/wearing_shoe_1__classic_fade.svg",
+          "photo": "wearing_shoe_1.jpg",
+          "width": 480,
+          "height": 860
+        },
+        {
+          "path": "creatives/wearing_shoe_2__classic_fade.svg",
+          "photo": "wearing_shoe_2.jpg",
+          "width": 480,
+          "height": 780
+        },
+        {
+          "path": "creatives/wearing_shoe_3__classic_fade.svg",
+          "photo": "wearing_shoe_3.jpg",
+          "width": 480,
+          "height": 860
+        },
+        {
+          "path": "creatives/wearing_shoe_4__classic_fade.svg",
+          "photo": "wearing_shoe_4.jpg",
+          "width": 480,
+          "height": 860
+        },
+        {
+          "path": "creatives/wearing_shoe_5__classic_fade.svg",
+          "photo": "wearing_shoe_5.jpg",
+          "width": 480,
+          "height": 864
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "slug": "wearing__classic_static",
+      "photo_type": "wearing",
+      "style": "classic_static",
+      "label": "Worn on feet \u00b7 Classic, static",
+      "creatives": [
+        {
+          "path": "creatives/wearing_shoe_1__classic_static.svg",
+          "photo": "wearing_shoe_1.jpg",
+          "width": 480,
+          "height": 860
+        },
+        {
+          "path": "creatives/wearing_shoe_2__classic_static.svg",
+          "photo": "wearing_shoe_2.jpg",
+          "width": 480,
+          "height": 780
+        },
+        {
+          "path": "creatives/wearing_shoe_3__classic_static.svg",
+          "photo": "wearing_shoe_3.jpg",
+          "width": 480,
+          "height": 860
+        },
+        {
+          "path": "creatives/wearing_shoe_4__classic_static.svg",
+          "photo": "wearing_shoe_4.jpg",
+          "width": 480,
+          "height": 860
+        },
+        {
+          "path": "creatives/wearing_shoe_5__classic_static.svg",
+          "photo": "wearing_shoe_5.jpg",
+          "width": 480,
+          "height": 864
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "slug": "wearing__neon_fade",
+      "photo_type": "wearing",
+      "style": "neon_fade",
+      "label": "Worn on feet \u00b7 Fluorescent, fades in and out",
+      "creatives": [
+        {
+          "path": "creatives/wearing_shoe_1__neon_fade.svg",
+          "photo": "wearing_shoe_1.jpg",
+          "width": 480,
+          "height": 860
+        },
+        {
+          "path": "creatives/wearing_shoe_2__neon_fade.svg",
+          "photo": "wearing_shoe_2.jpg",
+          "width": 480,
+          "height": 780
+        },
+        {
+          "path": "creatives/wearing_shoe_3__neon_fade.svg",
+          "photo": "wearing_shoe_3.jpg",
+          "width": 480,
+          "height": 860
+        },
+        {
+          "path": "creatives/wearing_shoe_4__neon_fade.svg",
+          "photo": "wearing_shoe_4.jpg",
+          "width": 480,
+          "height": 860
+        },
+        {
+          "path": "creatives/wearing_shoe_5__neon_fade.svg",
+          "photo": "wearing_shoe_5.jpg",
+          "width": 480,
+          "height": 864
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "slug": "wearing__neon_flash",
+      "photo_type": "wearing",
+      "style": "neon_flash",
+      "label": "Worn on feet \u00b7 Fluorescent, changes color every second",
+      "creatives": [
+        {
+          "path": "creatives/wearing_shoe_1__neon_flash.svg",
+          "photo": "wearing_shoe_1.jpg",
+          "width": 480,
+          "height": 860
+        },
+        {
+          "path": "creatives/wearing_shoe_2__neon_flash.svg",
+          "photo": "wearing_shoe_2.jpg",
+          "width": 480,
+          "height": 780
+        },
+        {
+          "path": "creatives/wearing_shoe_3__neon_flash.svg",
+          "photo": "wearing_shoe_3.jpg",
+          "width": 480,
+          "height": 860
+        },
+        {
+          "path": "creatives/wearing_shoe_4__neon_flash.svg",
+          "photo": "wearing_shoe_4.jpg",
+          "width": 480,
+          "height": 860
+        },
+        {
+          "path": "creatives/wearing_shoe_5__neon_flash.svg",
+          "photo": "wearing_shoe_5.jpg",
+          "width": 480,
+          "height": 864
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "slug": "just_shoe__classic_fade",
+      "photo_type": "just_shoe",
+      "style": "classic_fade",
+      "label": "Shoe only \u00b7 Classic, fades in and out",
+      "creatives": [
+        {
+          "path": "creatives/just_shoe_1__classic_fade.svg",
+          "photo": "just_shoe_1.jpg",
+          "width": 480,
+          "height": 812
+        },
+        {
+          "path": "creatives/just_shoe_2__classic_fade.svg",
+          "photo": "just_shoe_2.jpg",
+          "width": 480,
+          "height": 740
+        },
+        {
+          "path": "creatives/just_shoe_3__classic_fade.svg",
+          "photo": "just_shoe_3.jpg",
+          "width": 480,
+          "height": 840
+        },
+        {
+          "path": "creatives/just_shoe_4__classic_fade.svg",
+          "photo": "just_shoe_4.jpg",
+          "width": 480,
+          "height": 460
+        },
+        {
+          "path": "creatives/just_shoe_5__classic_fade.svg",
+          "photo": "just_shoe_5.jpg",
+          "width": 480,
+          "height": 740
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "slug": "just_shoe__classic_static",
+      "photo_type": "just_shoe",
+      "style": "classic_static",
+      "label": "Shoe only \u00b7 Classic, static",
+      "creatives": [
+        {
+          "path": "creatives/just_shoe_1__classic_static.svg",
+          "photo": "just_shoe_1.jpg",
+          "width": 480,
+          "height": 812
+        },
+        {
+          "path": "creatives/just_shoe_2__classic_static.svg",
+          "photo": "just_shoe_2.jpg",
+          "width": 480,
+          "height": 740
+        },
+        {
+          "path": "creatives/just_shoe_3__classic_static.svg",
+          "photo": "just_shoe_3.jpg",
+          "width": 480,
+          "height": 840
+        },
+        {
+          "path": "creatives/just_shoe_4__classic_static.svg",
+          "photo": "just_shoe_4.jpg",
+          "width": 480,
+          "height": 460
+        },
+        {
+          "path": "creatives/just_shoe_5__classic_static.svg",
+          "photo": "just_shoe_5.jpg",
+          "width": 480,
+          "height": 740
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "slug": "just_shoe__neon_fade",
+      "photo_type": "just_shoe",
+      "style": "neon_fade",
+      "label": "Shoe only \u00b7 Fluorescent, fades in and out",
+      "creatives": [
+        {
+          "path": "creatives/just_shoe_1__neon_fade.svg",
+          "photo": "just_shoe_1.jpg",
+          "width": 480,
+          "height": 812
+        },
+        {
+          "path": "creatives/just_shoe_2__neon_fade.svg",
+          "photo": "just_shoe_2.jpg",
+          "width": 480,
+          "height": 740
+        },
+        {
+          "path": "creatives/just_shoe_3__neon_fade.svg",
+          "photo": "just_shoe_3.jpg",
+          "width": 480,
+          "height": 840
+        },
+        {
+          "path": "creatives/just_shoe_4__neon_fade.svg",
+          "photo": "just_shoe_4.jpg",
+          "width": 480,
+          "height": 460
+        },
+        {
+          "path": "creatives/just_shoe_5__neon_fade.svg",
+          "photo": "just_shoe_5.jpg",
+          "width": 480,
+          "height": 740
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "slug": "just_shoe__neon_flash",
+      "photo_type": "just_shoe",
+      "style": "neon_flash",
+      "label": "Shoe only \u00b7 Fluorescent, changes color every second",
+      "creatives": [
+        {
+          "path": "creatives/just_shoe_1__neon_flash.svg",
+          "photo": "just_shoe_1.jpg",
+          "width": 480,
+          "height": 812
+        },
+        {
+          "path": "creatives/just_shoe_2__neon_flash.svg",
+          "photo": "just_shoe_2.jpg",
+          "width": 480,
+          "height": 740
+        },
+        {
+          "path": "creatives/just_shoe_3__neon_flash.svg",
+          "photo": "just_shoe_3.jpg",
+          "width": 480,
+          "height": 840
+        },
+        {
+          "path": "creatives/just_shoe_4__neon_flash.svg",
+          "photo": "just_shoe_4.jpg",
+          "width": 480,
+          "height": 460
+        },
+        {
+          "path": "creatives/just_shoe_5__neon_flash.svg",
+          "photo": "just_shoe_5.jpg",
+          "width": 480,
+          "height": 740
+        }
+      ]
+    }
+  ]
+}

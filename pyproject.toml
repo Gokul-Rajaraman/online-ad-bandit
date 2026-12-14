@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "thompson-ads"
+version = "0.1.0"
+description = "Thompson-sampling ad allocation with simulated traffic, a live demo and a stats page"
+readme = "README.md"
+requires-python = ">=3.12"
+authors = [{ name = "Gokul Rajaraman" }]
+dependencies = ["numpy>=2.0", "scipy>=1.13"]
+
+[project.optional-dependencies]
+sim = ["matplotlib>=3.9"]
+backend = [
+  "django>=5.2",
+  "django-cors-headers>=4",
+  "redis>=5",
+  "psycopg[binary]>=3.2",
+  "gunicorn>=23",
+]
+bots = ["httpx>=0.27", "redis>=5"]
+dev = ["pytest>=8", "pytest-django>=4.9"]
+
+[tool.setuptools.packages.find]
+include = ["adbandit*", "bots_runner*"]
+
+[tool.setuptools.package-data]
+adbandit = ["scenario_data/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["backend"]
+DJANGO_SETTINGS_MODULE = "config.settings"

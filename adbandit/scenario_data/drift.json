@@ -1,0 +1,32 @@
+{
+  "name": "drift",
+  "arm_labels": [
+    "Worn on feet \u00b7 Classic, fades in and out",
+    "Worn on feet \u00b7 Classic, static",
+    "Worn on feet \u00b7 Fluorescent, fades in and out",
+    "Worn on feet \u00b7 Fluorescent, changes color every second",
+    "Shoe only \u00b7 Classic, fades in and out",
+    "Shoe only \u00b7 Classic, static",
+    "Shoe only \u00b7 Fluorescent, fades in and out",
+    "Shoe only \u00b7 Fluorescent, changes color every second"
+  ],
+  "note": "Shoe-only CTR by style: fade 5.0%, static 4.2%, neon fade 2.8%, neon flash 1.2%. Worn photos multiply the odds by 1.3. At 60 minutes the shoe-only static ad jumps to 7.5% and becomes the best arm.",
+  "ctrs": [
+    0.064,
+    0.0539,
+    0.0361,
+    0.0155,
+    0.05,
+    0.042,
+    0.028,
+    0.012
+  ],
+  "duration": 7200,
+  "drifts": [
+    {
+      "at": 3600,
+      "arm": 5,
+      "ctr": 0.075
+    }
+  ]
+}

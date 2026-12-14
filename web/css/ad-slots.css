@@ -1,0 +1,57 @@
+.ad-slot {
+  position: relative;
+  width: 240px;
+  aspect-ratio: 480 / 860; /* fits the tallest creative; shorter ones sit centered */
+  border-radius: 8px;
+  background: #f3f3f3;
+  border: 1px solid #e2e2e2;
+  overflow: hidden;
+}
+
+.ad-slot .ad {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 600ms ease;
+}
+
+.ad-slot .ad.on {
+  opacity: 1;
+}
+
+.ad-slot .ad.leaving {
+  pointer-events: none;
+}
+
+.ad-slot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.ad-dismiss {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 55%);
+  color: #fff;
+  font: 11px system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.ad-dismiss:hover,
+.ad-dismiss:focus-visible {
+  background: rgb(0 0 0 / 80%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ad-slot .ad {
+    transition: none;
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "demo",
+  "arm_labels": [
+    "Worn on feet \u00b7 Classic, fades in and out",
+    "Worn on feet \u00b7 Classic, static",
+    "Worn on feet \u00b7 Fluorescent, fades in and out",
+    "Worn on feet \u00b7 Fluorescent, changes color every second",
+    "Shoe only \u00b7 Classic, fades in and out",
+    "Shoe only \u00b7 Classic, static",
+    "Shoe only \u00b7 Fluorescent, fades in and out",
+    "Shoe only \u00b7 Fluorescent, changes color every second"
+  ],
+  "note": "Wider gaps so a five-minute demo finds a winner. Shoe-only: 6.0%, 4.5%, 2.5%, 1.0%; worn odds x1.5.",
+  "ctrs": [
+    0.0874,
+    0.066,
+    0.037,
+    0.0149,
+    0.06,
+    0.045,
+    0.025,
+    0.01
+  ],
+  "duration": 3600
+}
