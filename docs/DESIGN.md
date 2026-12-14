@@ -608,11 +608,11 @@ Hosting options, at the time of writing (check current terms when signing up):
 | Azure for Students | Free credit | Renewable each year while a student | No card needed. The small free-tier VM has about 1 GB of RAM, enough with the tuning above plus a swap file. |
 | DigitalOcean, through the GitHub Student Developer Pack | Free credit | About one year | Easy to use, but the credit runs out, and then the droplet starts costing money. |
 
-The plan is Oracle Cloud first, with Azure for Students as the fallback. Whichever is used, a budget alert set to a small amount warns before anything is ever charged.
+The plan was Oracle Cloud first, with Azure for Students as the fallback. Oracle's sign-up failed, so the API runs on Azure for Students: a Standard_B2ats_v2 VM (2 vCPU, 1 GB of RAM) in North Central US with a 2 GB swap file. No card is on file, so nothing can be charged beyond the credit.
 
 #### What runs on the server
 
-`compose.prod.yml` runs everything from one image (`Dockerfile`): the API under gunicorn (2 processes × 4 threads), the worker, and the bot runner, plus Postgres, Redis and Caddy. Only Caddy publishes ports (80 and 443). The bots call the API by its internal name, so their traffic never leaves the VM. On every start the API runs its migrations, loads the catalog and collects the Django admin's static files into a volume that Caddy serves. Redis is set never to evict keys, because the posterior counts live there. The step-by-step guide, including how to stay on Always Free, is [DEPLOY.md](DEPLOY.md).
+`compose.prod.yml` runs everything from one image (`Dockerfile`): the API under gunicorn (2 processes × 4 threads), the worker, and the bot runner, plus Postgres, Redis and Caddy. Only Caddy publishes ports (80 and 443). The bots call the API by its internal name, so their traffic never leaves the VM. On every start the API runs its migrations, loads the catalog and collects the Django admin's static files into a volume that Caddy serves. Redis is set never to evict keys, because the posterior counts live there. The step-by-step guide, including how to stay within the student credit, is [DEPLOY.md](DEPLOY.md).
 
 ```
  internet ──443──► caddy ──► api:8000 (gunicorn) ──► redis, postgres

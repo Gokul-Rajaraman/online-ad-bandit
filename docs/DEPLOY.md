@@ -1,12 +1,12 @@
 # Deploying online-ad-bandit
 
-The static site (game page, stats page, ads) goes on GitHub Pages. The backend (Django, the worker, the bot runner, Postgres, Redis and Caddy for HTTPS) runs with Docker Compose on one Oracle Cloud Always Free VM. Both cost nothing if you stay on Always Free resources.
+The static site (game page, stats page, ads) goes on GitHub Pages. The backend (Django, the worker, the bot runner, Postgres, Redis and Caddy for HTTPS) runs with Docker Compose on one small Azure VM, paid for by the Azure for Students credit.
 
 ```
  visitor's browser
    │  https://gokul-rajaraman.github.io/online-ad-bandit/   (GitHub Pages: HTML, JS, ad SVGs)
    │
-   └─► https://API_HOST/api/...      Oracle VM, ports 80 and 443 only
+   └─► https://API_HOST/api/...      Azure VM, ports 80 and 443 only (plus 22 for SSH)
                  │
               Caddy ── HTTPS certificate, renewed by itself
                  │
@@ -16,78 +16,92 @@ The static site (game page, stats page, ads) goes on GitHub Pages. The backend (
                                    bots (only while an admin run is on)
 ```
 
-## Staying free
+## Staying within the credit
 
-- Sign up for the **Free Tier** and never press **Upgrade to Pay As You Go**. Without that upgrade, Oracle can't bill you even if you create something that isn't free. It refuses to create it instead.
-- The card is only used to check your identity. Oracle may place a small temporary hold that's released again.
-- Only create resources labeled **Always Free-eligible**. This guide uses one Ampere A1 VM (1 OCPU and 6 GB of RAM out of the free 4 OCPU and 24 GB) and its default boot volume (out of the free 200 GB).
-- Under **Billing & Cost Management > Budgets**, create a budget of 1 (in your currency) with an alert at 1%. If anything ever starts costing money, you get an email.
-- Your **home region** is fixed at sign-up, and Always Free A1 VMs only run there. Pick one near you, such as India South (Hyderabad) or India West (Mumbai).
+- **Azure for Students** needs no card for full-time university students. It comes with $100 of credit for 12 months, plus 12 months of free hours on small B-series VMs. With no card on file, nothing can be charged beyond the credit: when the credit or the year runs out, resources are switched off.
+- The subscription may only create resources in a few regions. To see which ones, open Cloud Shell (Bash) in the portal and run `az policy assignment list --query "[].parameters" -o json`.
+- What it costs, roughly per month: the VM about $7 (or nothing if the student free hours cover it), the 64 GB Premium SSD about $10 (or nothing if the free disk allowance covers it), and the public IP about $3.60. **Cost Management > Cost analysis** in the portal shows the real numbers after a day or two.
+- **Stop** in the portal (status "Stopped (deallocated)") ends the VM charge. The disk and IP keep costing the same. Shutting down from inside the VM does not end the charge.
 
 ## 1. Create the VM
 
-1. **Compute > Instances > Create instance.**
-2. Image: **Canonical Ubuntu 24.04**. Shape: **Ampere > VM.Standard.A1.Flex**, 1 OCPU, 6 GB memory. Check that it says "Always Free-eligible".
-3. Networking: keep the default new virtual cloud network and **assign a public IPv4 address**.
-4. SSH keys: upload your public key (on Windows, `ssh-keygen -t ed25519` creates `~/.ssh/id_ed25519.pub`).
-5. Create it. If you get **"Out of capacity"**, try another availability domain in the same form, or try again later. Free A1 capacity comes and goes.
+In the portal: **Virtual machines > Create**.
 
-Note the public IP address on the instance page.
+| Setting | Value |
+|---|---|
+| Region | an allowed region that offers B-series sizes (North Central US worked) |
+| Availability options | No infrastructure redundancy required (a pinned zone hides many sizes) |
+| Image | Ubuntu Server 24.04 LTS, x64 Gen2 |
+| Size | Standard_B2ats_v2 (2 vCPU, 1 GB). If it isn't offered, B2pts_v2 (ARM) or B1s |
+| Azure Spot discount | off (spot VMs can be switched off at any time) |
+| Authentication | SSH public key, username `azureuser`. "Generate new key pair" downloads a `.pem` file once only |
+| Inbound ports | SSH (22), HTTP (80), HTTPS (443) |
+| OS disk | Premium SSD, 64 GiB |
+| Load balancing | none (it costs extra and isn't needed for one VM) |
+| Delete public IP and NIC when VM is deleted | on |
 
-## 2. Open ports 80 and 443
+Check the price on **Review + create** before pressing Create. Note the public IP address on the VM's overview page.
 
-Two firewalls need opening.
+Azure's Ubuntu image has no firewall rules inside the VM, so opening the ports in the portal is enough.
 
-**Oracle's network.** Open the instance's subnet, then its **security list**, and add two ingress rules: source `0.0.0.0/0`, TCP, destination port `80`, and the same for `443`.
+## 2. Log in
 
-**The VM's own firewall.** Oracle's Ubuntu images ship with iptables rules that block everything except SSH. SSH in (`ssh ubuntu@<public-ip>`) and run:
+On Windows, the key file must be readable only by you, or `ssh` refuses to use it:
 
-```bash
-sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT
-sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT
-sudo netfilter-persistent save
+```powershell
+$key = "$HOME\.ssh\online-thompson-ads_key.pem"
+icacls $key /inheritance:r
+icacls $key /grant:r "$($env:USERNAME):R"
+ssh -i $key azureuser@<public-ip>
 ```
 
 ## 3. A name for the API
 
-Caddy needs a domain name to get an HTTPS certificate. A free [DuckDNS](https://www.duckdns.org) subdomain works. Sign in, create one (for example `adbandit-api`), and set its IP to the VM's public IP. Your `API_HOST` is then `adbandit-api.duckdns.org`.
+Caddy needs a domain name to get an HTTPS certificate. A free [DuckDNS](https://www.duckdns.org) subdomain works. Sign in, create one (for example `adbandit-api`), and set its IP to the VM's public IP. Your `API_HOST` is then `adbandit-api.duckdns.org`. The public IP stays the same when the VM is stopped and started.
 
-## 4. Install Docker and start the backend
+## 4. Swap, Docker and the backend
 
-On the VM:
+The VM has 1 GB of RAM. The whole stack needs about 450–600 MB, and the first build needs more, so add 2 GB of swap first:
 
 ```bash
-curl -fsSL https://get.docker.com | sudo sh
-sudo usermod -aG docker ubuntu && exit        # log out and SSH back in
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
+sudo mkswap /swapfile && sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker azureuser && exit       # log out and SSH back in
+```
+
+Then:
+
+```bash
 git clone https://github.com/Gokul-Rajaraman/online-ad-bandit.git
 cd online-ad-bandit
 cp .env.example .env
-nano .env                                      # fill in every value (below)
+for k in DJANGO_SECRET_KEY ADMIN_KEY BOT_KEY POSTGRES_PASSWORD; do
+  sed -i "s|^$k=.*|$k=$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')|" .env
+done
+grep ADMIN_KEY .env                             # save this in your password manager
 docker compose -f compose.prod.yml up -d --build
 ```
 
-In `.env`, set `API_HOST` to your DuckDNS name and make each secret with:
+The loop fills the four secrets with random values. Check that `API_HOST` in `.env` is your DuckDNS name (`nano .env` to change it). Keep `ADMIN_KEY` safe, since it's what unlocks the stats page's admin panel. The API refuses to start if any secret is left at its development value.
 
-```bash
-python3 -c "import secrets; print(secrets.token_urlsafe(32))"
-```
-
-You need four: `DJANGO_SECRET_KEY`, `ADMIN_KEY`, `BOT_KEY` and `POSTGRES_PASSWORD`. Keep `ADMIN_KEY` in your password manager, since it's what unlocks the stats page's admin panel. The API refuses to start if any of the four is left at its development value.
-
-The first build takes a few minutes. Then check:
+The first build takes several minutes. Then check:
 
 ```bash
 docker compose -f compose.prod.yml ps          # every service "Up", api "healthy"
 curl https://adbandit-api.duckdns.org/api/health
+docker stats --no-stream                        # memory per container
 ```
+
+If memory is tight, add `GUNICORN_WORKERS=1` to `.env` and run the `up` command again.
 
 ## 5. Publish the site
 
-1. Push the repository to GitHub.
-2. **Settings > Pages > Source: GitHub Actions.**
-3. **Settings > Secrets and variables > Actions > Variables > New repository variable:** `API_URL` = `https://adbandit-api.duckdns.org`.
-4. Run the **Pages** workflow (Actions tab), or push any change under `web/`.
+1. **Settings > Pages > Source: GitHub Actions.**
+2. **Settings > Secrets and variables > Actions > Variables > New repository variable:** `API_URL` = `https://adbandit-api.duckdns.org`.
+3. Run the **Pages** workflow (Actions tab), or push any change under `web/`.
 
 The site is at `https://gokul-rajaraman.github.io/online-ad-bandit/`. Open `stats.html`, press **Admin**, enter `ADMIN_KEY`, and create the first experiment.
 
@@ -101,9 +115,7 @@ The site is at `https://gokul-rajaraman.github.io/online-ad-bandit/`. Open `stat
 | Back up the database | `docker compose -f compose.prod.yml exec postgres pg_dump -U adbandit adbandit > backup.sql` |
 | Django admin user | `docker compose -f compose.prod.yml exec api python manage.py createsuperuser`, then `https://API_HOST/admin/` |
 
-Every service restarts by itself after a crash or a VM reboot.
-
-**If the VM is stopped.** Oracle may stop Always Free VMs that stay almost idle for a week (check the current terms). This demo is idle most of the time, so it can happen. If it does, start the instance again from the console. The data is on the boot volume and the containers come back by themselves. While the API is down, the site still works: the ad slots say the demo server is offline, and the stats page shows the saved run.
+Every service restarts by itself after a crash or a VM reboot, so after **Start** in the portal the API is back within a minute or two. While the VM is stopped, the site still works: the ad slots say the demo server is offline, and the stats page shows the saved run.
 
 ## Tested locally
 

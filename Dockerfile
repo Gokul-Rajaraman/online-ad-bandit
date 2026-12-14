@@ -1,5 +1,5 @@
 # One image for the API, the worker and the bot runner; compose.prod.yml picks the command.
-# python:3.12-slim is multi-arch, so the same file builds on the Oracle Ampere (ARM) VM.
+# python:3.12-slim is multi-arch, so the same file builds on x64 and ARM VMs.
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

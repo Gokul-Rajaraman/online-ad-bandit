@@ -5,6 +5,7 @@ set -e
 python manage.py migrate --noinput
 python manage.py load_catalog
 python manage.py collectstatic --noinput
-# 2 processes x 4 threads. Each thread draws from its own random generator (ads/serving.py).
-exec gunicorn config.wsgi --bind 0.0.0.0:8000 --workers 2 --threads 4 \
+# 2 processes x 4 threads by default; set GUNICORN_WORKERS=1 in .env if memory is tight.
+# Each thread draws from its own random generator (ads/serving.py).
+exec gunicorn config.wsgi --bind 0.0.0.0:8000 --workers "${GUNICORN_WORKERS:-2}" --threads 4 \
      --access-logfile - --forwarded-allow-ips '*'

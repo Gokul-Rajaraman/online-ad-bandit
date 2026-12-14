@@ -156,7 +156,7 @@ The full design, including the data model, failure handling and the personalizat
 - [x] Live bot runner, checked against the offline simulator
 - [x] Stats page with experiment history (new live or bots experiment, view, make active, delete) and a saved run for when the server is down
 - [x] Deployment files: one Docker image, `compose.prod.yml` with Caddy for HTTPS, CI and Pages workflows, tested locally end to end
-- [ ] Put it online: GitHub Pages frontend, API on an Oracle Cloud Always Free VM ([docs/DEPLOY.md](docs/DEPLOY.md))
+- [ ] Put it online: GitHub Pages frontend, API on an Azure for Students VM ([docs/DEPLOY.md](docs/DEPLOY.md))
 - [ ] Personalization by visitor segment, with a hierarchical prior
 
 ## Running it
@@ -207,7 +207,7 @@ Then serve the repo with `python -m http.server 8080` and open `http://localhost
 
 With the same static server, `http://localhost:8080/web/rotation-demo.html` shows the ad rotation on its own. That preview picks ads at random; on the live site the API chooses them.
 
-To run it on a server, see [docs/DEPLOY.md](docs/DEPLOY.md): one `docker compose -f compose.prod.yml up -d --build` on a free Oracle VM, and GitHub Pages for the site.
+To run it on a server, see [docs/DEPLOY.md](docs/DEPLOY.md): one `docker compose -f compose.prod.yml up -d --build` on a small Azure VM, and GitHub Pages for the site.
 
 ## Repository layout
 
