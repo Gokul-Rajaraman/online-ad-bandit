@@ -1,0 +1,16 @@
+.git
+.github
+.venv
+**/__pycache__
+**/*.pyc
+*.egg-info
+.pytest_cache
+*.log
+.env
+docs
+sim
+tests
+web
+ads/photos
+ads/creatives
+backend/staticfiles

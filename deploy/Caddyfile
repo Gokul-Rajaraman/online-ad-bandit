@@ -1,0 +1,19 @@
+# Caddy gets and renews the HTTPS certificate for API_HOST by itself (Let's Encrypt).
+{$API_HOST} {
+	encode zstd gzip
+
+	# The Django admin's CSS and JS, collected by start-api.sh into a shared volume.
+	handle_path /static/* {
+		root * /srv/static
+		file_server
+	}
+
+	handle {
+		reverse_proxy api:8000
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

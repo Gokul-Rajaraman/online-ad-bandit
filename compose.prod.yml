@@ -1,0 +1,96 @@
+# The whole backend on one small VM:  docker compose -f compose.prod.yml up -d --build
+# Settings come from .env next to this file (copy .env.example and fill it in).
+# Only Caddy is reachable from outside, on ports 80 and 443.
+
+x-app: &app
+  build: .
+  image: online-ad-bandit
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    DJANGO_DEBUG: "0"
+    POSTGRES_HOST: postgres
+    REDIS_URL: redis://redis:6379/0
+    DJANGO_ALLOWED_HOSTS: ${API_HOST},api,localhost
+    CSRF_TRUSTED_ORIGINS: https://${API_HOST}
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
+services:
+  api:
+    <<: *app
+    command: ["sh", "/app/deploy/start-api.sh"]
+    volumes:
+      - static:/app/backend/staticfiles
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  worker:
+    <<: *app
+    command: ["python", "manage.py", "run_worker"]
+    depends_on:
+      api: { condition: service_healthy } # waits for the migrations
+
+  bots:
+    <<: *app
+    command: ["python", "-m", "bots_runner", "--serve"]
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      API_URL: http://api:8000 # straight to the API inside the Docker network, not through Caddy
+    depends_on:
+      api: { condition: service_healthy }
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: adbandit
+      POSTGRES_USER: adbandit
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=40", "-c", "work_mem=4MB"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U adbandit -d adbandit"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # Never evict: the posterior counts live here. 128 MB is far more than the demo needs.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      API_HOST: ${API_HOST:?set API_HOST in .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - static:/srv/static:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  redisdata:
+  static:
+  caddy_data:
+  caddy_config:

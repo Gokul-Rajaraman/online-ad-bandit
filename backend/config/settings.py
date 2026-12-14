@@ -88,6 +88,8 @@ USE_X_FORWARDED_HOST = True
 CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS", "http://localhost:8080,http://127.0.0.1:8080")
 CORS_ALLOW_HEADERS = ("accept", "content-type", "x-admin-key", "x-bot-key")
 CORS_PREFLIGHT_MAX_AGE = 86400
+# The Django admin's login form posts back to the API's own https origin, e.g. https://api.example.org.
+CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS", "")
 
 # --- The bandit service ---
 REDIS_URL = env("REDIS_URL", "redis://127.0.0.1:6379/0")
@@ -107,6 +109,8 @@ SNAPSHOT_EVERY_SECONDS = 10.0
 # In production (DEBUG off) the dev defaults above must all be replaced from the environment.
 if not DEBUG:
     from django.core.exceptions import ImproperlyConfigured
+
+    SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True  # cookies only over https (the Django admin)
 
     for _name, _dev in (
         ("DJANGO_SECRET_KEY", "dev-only-not-secret"),

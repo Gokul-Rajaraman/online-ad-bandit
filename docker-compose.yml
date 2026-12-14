@@ -1,4 +1,5 @@
-# Development services. Django, the worker and the bot runner are added in phase 3.
+# Development services only. Django, the worker and the bots run from the venv (see the README).
+# The server uses compose.prod.yml.
 services:
   postgres:
     image: postgres:17-alpine

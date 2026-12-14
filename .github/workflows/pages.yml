@@ -1,0 +1,52 @@
+# Publishes the static site to GitHub Pages: web/ at the root, with the ad creatives and catalog next
+# to it (CREATIVE_BASE is "./" off localhost). The API address comes from the repository variable
+# API_URL (Settings > Secrets and variables > Actions > Variables), e.g. https://adbandit-api.duckdns.org.
+# Without it the site still works: the ad slots say the demo server is offline and the stats page
+# shows the saved run.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", "ads/catalog.json", "ads/creatives/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble the site
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          mkdir _site
+          cp -r web/. _site/
+          cp -r ads/creatives _site/creatives
+          cp ads/catalog.json _site/catalog.json
+          if [ -n "$API_URL" ]; then
+            sed -i "s|https://API_HOST_SET_AT_DEPLOY|${API_URL%/}|" _site/js/config.js
+          fi
+          touch _site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

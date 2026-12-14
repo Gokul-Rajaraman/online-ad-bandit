@@ -2,7 +2,7 @@
 
 A small website that shows two shoe ads next to a browser game and uses Thompson sampling to decide which ads to show. Simulated visitors with known, hidden preferences supply the traffic, so every decision the bandit makes can be scored against the truth.
 
-**Status:** the bandit, the simulator, the ad creatives, the Django backend, the game page, the live bot runner and the stats page are done. The public deployment is next (see [Roadmap](#roadmap)).
+**Status:** the bandit, the simulator, the ad creatives, the Django backend, the game page, the live bot runner and the stats page are done, and the deployment files are written and tested locally. Putting it online is next (see [Roadmap](#roadmap)).
 
 ## The question
 
@@ -24,6 +24,13 @@ That makes 2 × 4 = 8 arms. The page shows two ads at a time, left and right, an
   <img src="ads/creatives/just_shoe_5__classic_static.svg" width="180" alt="Shoe-only photo, static classic banner">
   <img src="ads/creatives/wearing_shoe_4__neon_fade.svg" width="180" alt="Worn photo, neon banner">
   <img src="ads/creatives/just_shoe_2__neon_flash.svg" width="180" alt="Shoe-only photo, flashing neon banner">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/game.png" width="720" alt="The game page: Sole Runner between two ads, with the agent's current estimates below">
+</p>
+<p align="center">
+  <img src="docs/screenshots/stats.png" width="720" alt="The stats page after a five-minute bots run: tiles, leaderboard, posteriors and traffic share">
 </p>
 
 ## How the bandit works
@@ -144,7 +151,8 @@ The full design, including the data model, failure handling and the personalizat
 - [x] Game page (Sole Runner) wired to the API, with a live "what the ad allocation agent believes" panel
 - [x] Live bot runner, checked against the offline simulator
 - [x] Stats page with experiment history (new live or bots experiment, view, make active, delete) and a saved run for when the server is down
-- [ ] Deployment: GitHub Pages frontend, API on a free VM
+- [x] Deployment files: one Docker image, `compose.prod.yml` with Caddy for HTTPS, CI and Pages workflows, tested locally end to end
+- [ ] Put it online: GitHub Pages frontend, API on an Oracle Cloud Always Free VM ([docs/DEPLOY.md](docs/DEPLOY.md))
 - [ ] Personalization by visitor segment, with a hierarchical prior
 
 ## Running it
@@ -195,17 +203,20 @@ Then serve the repo with `python -m http.server 8080` and open `http://localhost
 
 With the same static server, `http://localhost:8080/web/rotation-demo.html` shows the ad rotation on its own. That preview picks ads at random; on the live site the API chooses them.
 
+To run it on a server, see [docs/DEPLOY.md](docs/DEPLOY.md): one `docker compose -f compose.prod.yml up -d --build` on a free Oracle VM, and GitHub Pages for the site.
+
 ## Repository layout
 
 ```
 adbandit/   bandit math, bot model, scenarios and the event-driven simulator
 backend/    Django API, Redis scripts, the worker and experiment management
 bots_runner/ bots that visit the API, on demand
+deploy/     Caddyfile and the API's start script, used by compose.prod.yml and the Dockerfile
 ads/        photos, the creative generator, 40 SVG creatives and the catalog
 sim/        offline experiments and figures
 web/        static site: the game page, the stats page, ad slots and the API client
 tests/      unit tests, short simulation tests and API tests
-docs/       design document and figures
+docs/       design document, deployment guide, figures and screenshots
 ```
 
 ## Credits

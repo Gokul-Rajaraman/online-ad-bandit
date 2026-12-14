@@ -46,9 +46,10 @@
   <div id="log"></div>
   <script type="module">
     import { AdSlots } from "./js/ad-slots.js";
+    import { CREATIVE_BASE } from "./js/config.js";
 
     const ROTATION_MS = 15000;
-    const catalog = await (await fetch("../ads/catalog.json")).json();
+    const catalog = await (await fetch(CREATIVE_BASE + "catalog.json")).json();
     const logBox = document.getElementById("log");
     const t0 = performance.now();
     const log = (text) => {
@@ -67,7 +68,7 @@
         ads[side] = {
           arm: arm.id,
           label: arm.label,
-          creative: `../ads/${creative.path}`,
+          creative: CREATIVE_BASE + creative.path,
           href: `demo-ad.html?ad=${encodeURIComponent(arm.label)}`,
         };
       });
@@ -78,7 +79,7 @@
       slots: { left: document.getElementById("left"), right: document.getElementById("right") },
       nextAds,
       rotationMs: ROTATION_MS,
-      preload: catalog.arms.flatMap((arm) => arm.creatives.map((c) => `../ads/${c.path}`)),
+      preload: catalog.arms.flatMap((arm) => arm.creatives.map((c) => CREATIVE_BASE + c.path)),
       onShow(sides, ads) {
         for (const side of sides) document.getElementById(`${side}-caption`).textContent = ads[side].label;
         log(`new ad: ${sides.join(" + ")}`);

@@ -584,7 +584,7 @@ One secret controls the demo. Everything else on the site is public.
 
 ### 13.1 Local development
 
-Docker Desktop runs the same Compose file as the server, minus Caddy. `docker compose up` starts Postgres, Redis, Django, the worker and the bot runner. `adbandit` and the offline simulator also run directly in a Python venv, without Docker, for fast tests.
+`docker compose up -d` starts only Postgres and Redis. Django, the worker and the bot runner run from the venv, so code changes take effect without rebuilding an image, and `adbandit` and the simulator need no Docker at all.
 
 ### 13.2 Server
 
@@ -610,13 +610,28 @@ Hosting options, at the time of writing (check current terms when signing up):
 
 The plan is Oracle Cloud first, with Azure for Students as the fallback. Whichever is used, a budget alert set to a small amount warns before anything is ever charged.
 
+#### What runs on the server
+
+`compose.prod.yml` runs everything from one image (`Dockerfile`): the API under gunicorn (2 processes × 4 threads), the worker, and the bot runner, plus Postgres, Redis and Caddy. Only Caddy publishes ports (80 and 443). The bots call the API by its internal name, so their traffic never leaves the VM. On every start the API runs its migrations, loads the catalog and collects the Django admin's static files into a volume that Caddy serves. Redis is set never to evict keys, because the posterior counts live there. The step-by-step guide, including how to stay on Always Free, is [DEPLOY.md](DEPLOY.md).
+
+```
+ internet ──443──► caddy ──► api:8000 (gunicorn) ──► redis, postgres
+                     │                ▲
+                     └─ /static/ ◄─── volume (collectstatic)
+                                      │
+                    bots ─────────────┘  (internal, only during a run)
+                    worker ──► redis, postgres
+```
+
+This was run locally with `API_HOST=localhost`, and a browser test drove the Pages-layout copy of the site through Caddy over HTTPS (section 16, phase 8).
+
 ### 13.3 HTTPS and the domain
 
-The API needs a domain name so Caddy can get a certificate. A free DuckDNS subdomain works. A free domain from the Student Developer Pack also works and looks nicer on a resume. The Pages site reads the API address from `web/config.js`.
+The API needs a domain name so Caddy can get a certificate. A free DuckDNS subdomain works. A free domain from the Student Developer Pack also works and looks nicer on a resume. The Pages site reads the API address from `web/js/config.js`. The Pages workflow writes it in from the repository variable `API_URL`.
 
 ### 13.4 Continuous integration
 
-A GitHub Actions workflow runs the `adbandit` tests and the Django tests (with Postgres and Redis service containers) on every push. A second workflow publishes `web/` to GitHub Pages.
+`.github/workflows/ci.yml` runs the whole test suite, with Postgres and Redis as service containers, on every push. `.github/workflows/pages.yml` publishes the site: `web/` at the root with the creatives and catalog beside it, which is where `CREATIVE_BASE = "./"` looks for them off localhost.
 
 ## 14. Personalization layer (designed now, built after vanilla)
 
@@ -671,6 +686,6 @@ Compare global Thompson sampling, per-segment Thompson sampling and the hierarch
 | 5 ✓ | HTTP bot runner and the demo scenario | Done. A five-minute live run on the demo scenario (3,310 pageviews, 430 clicks, no errors, one click logged as late) lost 44.5 clicks to regret, inside the offline simulator's 90% band of 18 to 51 for the same five minutes (40 seeds, median 32). It gave the best ad 42.9% of traffic against 45.3% offline, and it reached a conclusive result naming the right winner. |
 | 6 ✓ | Stats page and experiments | Done. A browser test unlocks the admin panel (a wrong key is refused), creates a bots experiment, runs bots for a minute and sees the history charts appear, stops them, makes the old experiment active again, deletes the test one, and then blocks the API to check that the saved run loads with all six charts. Every chart fits its box. Switching mid-window is covered by the API tests (in-flight ads stay with their experiment). |
 | 7 ✓ | Guardrail, stopping rule and drift scenario | Done. Offline: the guardrail paused a neon-flash arm in 17 of 50 Thompson runs, the stopping rule picked the right ad in 247 of 250 conclusive runs (5.8 minutes on average for Thompson), and discounted Thompson recovered after the drift (above). Live: a test checks that a guardrail pause and the conclusive moment reach the stats page, and the game page names the winner once it's conclusive. |
-| 8 | Deployment and README assets | The API runs on the free VM behind HTTPS, the site is live on github.io, and the README has the diagram, plots, screenshots and GIFs. |
+| 8 (prepared) | Deployment and README assets | The API runs on the free VM behind HTTPS, the site is live on github.io, and the README has the diagram, plots, screenshots and GIFs. |
 | **Checkpoint** | Test and review the vanilla results | |
 | 9 | Personalization levels 1 and 2 | The section 14.4 comparison, run on both scenarios. |
