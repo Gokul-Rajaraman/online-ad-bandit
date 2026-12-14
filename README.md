@@ -90,12 +90,43 @@ One ad can fill at most one of the two slots, so 50% is the most traffic a singl
 
 ## System design
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/figures/system-design-dark.png">
-    <img src="docs/figures/system-design-light.png" width="600" alt="System design: the page and the bot runner call the Django API through Caddy; the API and the worker share Redis and Postgres">
-  </picture>
-</p>
+```mermaid
+flowchart LR
+    subgraph Browser["Visitor's browser"]
+        P["Page on GitHub Pages<br/>game, two ad slots,<br/>stats charts"]
+    end
+
+    subgraph VM["Server: one small VM running Docker Compose"]
+        C["Caddy<br/>HTTPS"]
+        D["Django API<br/>Thompson sampling, stats, figures"]
+        R[("Redis<br/>posteriors, event stream,<br/>open click windows")]
+        W["Worker<br/>closes 15 s windows,<br/>updates posteriors, guardrails"]
+        G[("Postgres<br/>every impression and click,<br/>snapshots")]
+        B["Bot runner<br/>simulated visitors"]
+    end
+
+    P -- "get ads, click, dismiss, stats" --> C
+    B -- "same API as real visitors" --> C
+    C --> D
+    D -- "read posteriors,<br/>push events" --> R
+    D -- "read history" --> G
+    W -- "read events,<br/>update posteriors" --> R
+    W -- "write history" --> G
+
+    %% Empty space under the chart, so GitHub's zoom and pan buttons don't cover any box
+    SP[" <br/> <br/> <br/> "]
+    W ~~~ SP
+    style SP fill:none,stroke:none
+
+    classDef web fill:#dbeafe,stroke:#1d4ed8,color:#0f172a
+    classDef app fill:#dcfce7,stroke:#15803d,color:#0f172a
+    classDef data fill:#fef3c7,stroke:#b45309,color:#0f172a
+    classDef sim fill:#f3e8ff,stroke:#7e22ce,color:#0f172a
+    class P,C web
+    class D,W app
+    class R,G data
+    class B sim
+```
 
 A request for ads only reads the posteriors from Redis, runs the sampler and returns. Everything slow happens in the worker: waiting out each 15-second window, updating the posteriors and writing to Postgres. The worker is the only process that writes posteriors, so two updates can't overwrite each other, and Postgres keeps every event, so the posteriors can be rebuilt if Redis loses them.
 
