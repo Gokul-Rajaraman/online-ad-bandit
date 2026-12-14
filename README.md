@@ -93,7 +93,7 @@ One ad can fill at most one of the two slots, so 50% is the most traffic a singl
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/figures/system-design-dark.png">
-    <img src="docs/figures/system-design-light.png" width="880" alt="System design: the page and the bot runner call the Django API through Caddy; the API and the worker share Redis and Postgres">
+    <img src="docs/figures/system-design-light.png" width="600" alt="System design: the page and the bot runner call the Django API through Caddy; the API and the worker share Redis and Postgres">
   </picture>
 </p>
 
