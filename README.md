@@ -91,9 +91,9 @@ One ad can fill at most one of the two slots, so 50% is the most traffic a singl
 ## System design
 
 ```mermaid
-flowchart TB
+flowchart LR
     subgraph Browser["Visitor's browser"]
-        P["Page on GitHub Pages<br/>game, two ad slots, stats charts"]
+        P["Page on GitHub Pages<br/>game, two ad slots,<br/>stats charts"]
     end
 
     subgraph VM["Server: one small VM running Docker Compose"]
@@ -108,11 +108,10 @@ flowchart TB
     P -- "get ads, click, dismiss, stats" --> C
     B -- "same API as real visitors" --> C
     C --> D
-    D -- "read posteriors, push events" --> R
-    R -- "events" --> W
-    W -- "update posteriors" --> R
-    W -- "write history" --> G
+    D -- "read posteriors,<br/>push events" --> R
     D -- "read history" --> G
+    W -- "read events,<br/>update posteriors" --> R
+    W -- "write history" --> G
 
     classDef web fill:#dbeafe,stroke:#1d4ed8,color:#0f172a
     classDef app fill:#dcfce7,stroke:#15803d,color:#0f172a
