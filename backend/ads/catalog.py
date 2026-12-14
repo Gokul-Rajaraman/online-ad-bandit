@@ -17,6 +17,8 @@ class CatalogArm:
     id: int
     label: str
     short_label: str  # e.g. "Worn · classic fade", for tight spaces
+    photo_type: str
+    style: str
     creatives: tuple[tuple[int, str], ...]  # (creative id, path)
 
 
@@ -51,7 +53,7 @@ def catalog() -> tuple[CatalogArm, ...]:
         creatives = tuple((c.id, c.path) for c in sorted(arm.creatives.all(), key=lambda c: c.path))
         photo = "Worn" if arm.photo_type == "wearing" else "Shoe only"
         short = f"{photo} · {arm.style.replace('_', ' ')}"
-        arms.append(CatalogArm(arm.id, arm.label, short, creatives))
+        arms.append(CatalogArm(arm.id, arm.label, short, arm.photo_type, arm.style, creatives))
     if [a.id for a in arms] != list(range(len(arms))):
         raise RuntimeError("arm ids must be 0..n-1; run `manage.py load_catalog`")
     return tuple(arms)

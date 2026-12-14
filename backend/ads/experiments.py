@@ -83,7 +83,7 @@ def delete(exp_id: int) -> None:
         raise ExperimentError("the active experiment can't be deleted; make another one active first")
     exp.delete()  # cascades to impressions, clicks, dismissals, pauses
     r = store.client()
-    keys = [store.arms_key(exp_id), store.status_key(exp_id), store.stats_key(exp_id)]
+    keys = [store.arms_key(exp_id), store.status_key(exp_id), store.stats_key(exp_id), store.stats_key(exp_id) + ":full"]
     keys += list(r.scan_iter(match=f"exp:{exp_id}:user:*", count=500))
     r.delete(*keys)
 
@@ -99,6 +99,12 @@ def rebuild(exp_id: int) -> dict:
         n=Count("pk")
     ):
         counts[f"{row['arm_id']}:f"] = row["n"]
+    for row in Impression.objects.filter(experiment_id=exp_id).values("arm_id", "visitor__is_bot").annotate(
+        n=Count("pk")
+    ):
+        counts[f"{row['arm_id']}:n"] += row["n"]
+        if row["visitor__is_bot"]:
+            counts[f"{row['arm_id']}:nb"] += row["n"]
     for row in Dismissal.objects.filter(impression__experiment_id=exp_id).values(
         "impression__arm_id"
     ).annotate(n=Count("pk")):
@@ -182,4 +188,4 @@ def _archive_active() -> None:
 
 
 def _zero_counts() -> dict:
-    return {f"{a.id}:{c}": 0 for a in catalog() for c in "sfd"}
+    return {f"{a.id}:{c}": 0 for a in catalog() for c in ("s", "f", "d", "n", "nb")}

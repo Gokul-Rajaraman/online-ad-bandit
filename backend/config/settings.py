@@ -102,6 +102,7 @@ IMPRESSION_TTL_SECONDS = 900  # Redis keeps an impression's hash this long (late
 DISMISSED_TTL_SECONDS = 30 * 24 * 3600
 STATS_CACHE_SECONDS = 2
 GUARDRAIL_EVERY_SECONDS = 10.0
+SNAPSHOT_EVERY_SECONDS = 10.0
 
 # In production (DEBUG off) the dev defaults above must all be replaced from the environment.
 if not DEBUG:

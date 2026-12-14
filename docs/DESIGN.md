@@ -412,7 +412,7 @@ Dismissal     impression (pk), dismissed_at
 ArmPause      experiment, arm, paused_at, impressions, dismissals (one per experiment and arm)
 ```
 
-`Impression` is indexed on `(experiment, served_at)`. Every table is browsable in the Django admin. A visitor's dismissed arms aren't a separate table: they're the visitor's `Dismissal` rows within the experiment. Phase 6 adds `Snapshot` and `Metric` tables for the stats page's history charts.
+`Impression` is indexed on `(experiment, served_at)`. Every table is browsable in the Django admin. A visitor's dismissed arms aren't a separate table: they're the visitor's `Dismissal` rows within the experiment. `Snapshot` stores the served counts, P(best), value remaining and regret every 10 s while they change, for the stats page's history charts. Request latency isn't a table: the API keeps the last 1,000 `/api/slots` timings in a Redis list.
 
 Rebuilding an experiment's Redis state from these tables is one query per count: α from clicks that weren't late, β from impressions with reward 0, dismissals, paused arms, and each visitor's dismissed arms. A test checks that the rebuilt state equals what the worker built live.
 
@@ -437,7 +437,7 @@ The stats cache means that ten people watching the stats page cost the database 
 
 ## 11. Stats and figures
 
-The statistics and the figures are computed in Python. `adbandit.stats` produces the numbers, and `adbandit.figures` turns them into Plotly figure dicts (data plus layout, in Plotly's JSON format). The stats endpoint returns those dicts, and the page passes each one straight to `Plotly.react()`. The tests load each dict into `plotly.graph_objects.Figure` to check that it's valid.
+The statistics and the figures are computed in Python. `backend/ads/stats.py` gathers the numbers, and `adbandit.figures` turns them into Plotly figure dicts (data plus layout, in Plotly's JSON format). The stats endpoint returns those dicts, and the page passes each one straight to `Plotly.react()`. The tests load each dict into `plotly.graph_objects.Figure` to check that it's valid.
 
 The README figures from the offline simulator are made with matplotlib.
 
@@ -447,7 +447,7 @@ The README figures from the offline simulator are made with matplotlib.
 
 - **Sole Runner**, an original endless runner drawn with canvas shapes (`web/js/game.js`). A sneaker runs along a running track and jumps over cones, hurdles and puddles; holding the key jumps higher, and the track speeds up over time. It gives a human visitor a reason to stay on the page. Bots don't play it. The game pauses while the tab is hidden and waits for a key press when you come back, so clicking an ad never costs you a run.
 - Two ad slots sit at the left and right of the game, each with a "not interested" button. On narrow screens the game goes on top and the ads sit side by side below it.
-- Below the game, a small panel shows what the bandit believes right now: each arm's posterior mean with its 95% interval, its clicks and P(best), refreshed every 3 s. Your own click appears there within about a second, because the worker clears the stats cache whenever it changes the counts.
+- Below the game, a small panel, "What the ad allocation agent believes right now", shows each arm's posterior mean with its 95% interval, its clicks and P(best), refreshed every 3 s. Your own click appears there within about a second, because the worker clears the stats cache whenever it changes the counts.
 - The page talks to the API through `web/js/api.js`. It keeps a random visitor id in localStorage (no cookies, no personal data) and a session id in sessionStorage. `web/js/config.js` picks the API address: `localhost:8000` locally, the VM in production.
 - Each slot has its own 15 s clock. Normally both clocks run out together, and the page asks the API for a pair, loads both ads and crossfades both slots in the same frame (600 ms). If the two clocks are within 300 ms of each other, they're treated as one and refilled together. This lives in `web/js/ad-slots.js`, and `web/rotation-demo.html` shows it with randomly picked ads, a time-left bar per slot and an event log.
 - **Click.** The ad opens in a new tab. The clicked slot's clock stops at 0 and the ad stays on screen. When the visitor returns, only that slot gets a new ad with a fresh 15 s. The other slot keeps its ad and the rest of its 15 s, then rotates by itself. If the click didn't take the visitor away (for example a middle-click into a background tab), the clicked slot refills after 1 s.
@@ -475,17 +475,41 @@ The README figures from the offline simulator are made with matplotlib.
 
 ### 12.2 Stats page (`stats.html`)
 
-It asks the API for fresh figures every 2 s while an experiment is running. Panels, top to bottom:
+The page asks `/api/stats?figures=1` for everything every 3 s and draws what comes back. The numbers and the charts are computed in Python (`backend/ads/stats.py` and `adbandit/figures.py`); `web/js/stats.js` only places them on the page and sends admin actions.
 
-1. **Experiment status.** Running or conclusive, elapsed experiment time, total impressions, the leader and its P(best), and potential value remaining.
-2. **Leaderboard.** One row per arm: posterior mean CTR with a 95% credible interval, impressions, clicks, empirical CTR, P(best), dismiss rate and guardrail state. It has a policy selector.
-3. **Posterior densities.** Beta curves per arm, updating live.
-4. **Traffic share over time.** A stacked area chart per policy, with drift and pause events marked.
-5. **Regret.** Cumulative pseudo-regret per policy against the oracle (section 12.3), on one chart.
-6. **Position bias.** CTR left vs right, overall and per arm, with the estimated bias next to the bot population's true value.
-7. **Click timing.** The click-delay histogram with the 15 s cutoff marked, plus the late-click count.
-9. **Worn vs. shoe only.** Estimated CTR of each photo type within each banner style, with credible intervals and P(worn is better).
-8. **System health.** Pending attributions, stream lag, `/api/slots` p50/p99 latency, and impressions per second.
+```
+ worker, every 10 s                    API, on request                      browser, every 3 s
+ ──────────────────                    ───────────────                      ──────────────────
+ counts changed? ──► Snapshot row      stats:{e}:full in Redis? ──yes──►    Plotly.react() for
+ (served per arm,     in Postgres            │ no                           each figure dict,
+  regret, P(best))                           ▼                              tiles and tables
+        │                              read posterior from Redis,                 ▲
+        └────────── history ─────────► snapshots and clicks from    ──JSON──────┘
+                                       Postgres, build figure dicts,
+                                       cache 2 s
+```
+
+The two-second cache means ten people watching cost the same as one. The worker deletes the cache whenever it changes the counts, so a click still shows up within about a second.
+
+Top to bottom:
+
+1. **Toolbar.** An experiment picker, a status badge (running, conclusive, archived) and a line with the experiment's kind, when it became conclusive and how long the bots have left.
+2. **Tiles.** Ads served (and how many are still inside their 15 s window), clicks with the CTR over finished windows, "not interested" count, the leader with its P(best), value remaining, and impressions from people vs. bots.
+3. **Leaderboard.** One row per arm, sorted by posterior mean: the 95% interval, served, clicks, observed CTR, P(best), dismiss rate and whether it's paused.
+4. **Posteriors.** The Beta density of every arm in a 2 × 4 grid (photo type by banner style). A paused arm is drawn dotted.
+5. **Share of impressions over time.** Stacked areas from the snapshots, so you can watch traffic pile onto the leader.
+6. **Clicks lost.** Cumulative regret of Thompson sampling next to what a uniform A/B test would lose on the same traffic (section 12.3). Bots experiments only, since it needs the hidden truth.
+7. **Worn vs. shoe only.** Estimated CTR of each photo type within each banner style, with P(worn is better).
+8. **Left vs. right slot.** CTR per position with intervals, the measured ratio and, for bots, the ratio the bots' built-in bias implies.
+9. **Seconds from showing an ad to its click.** A histogram with the 15 s cutoff marked and the late-click count.
+10. **Guardrail.** Every pause: which ad, when, and its dismiss rate at the time.
+11. **System health.** Open and paused click windows, events waiting for the worker, `/api/slots` p50 and p99 over the last 1,000 requests, and impressions in the last minute.
+
+The admin panel (section 12.5) sits under the toolbar and opens from the Admin button.
+
+**When the server is down** (the free VM restarting, or someone opening the GitHub Pages copy with no backend), the page loads `web/data/reference.json` instead and says so in a banner. That file is one seeded hour of the default scenario from the offline simulator, written by `python -m sim.reference` in the same shape as the API's answer, so the same drawing code shows it. In it, Thompson sampling is conclusive after 5.3 simulated minutes, on the right ad.
+
+**Chart sizes.** Each chart is drawn at the exact width of its box, and redrawn when the box changes size. Plotly's own autosize would read the box's CSS height and flatten the charts, and drawing into a hidden box makes Plotly fall back to 700 px, so a box is shown before its first draw.
 
 ### 12.3 Regret definition
 
@@ -525,7 +549,7 @@ The live demo is meant to stay open: you play, click ads, and watch the posterio
 
 **Bots on demand.** Bots never run unattended. An experiment with bots on runs them for a set time (default five minutes) and then turns them off. The free server then sits idle the rest of the time, and only real visitors' clicks keep feeding the active experiment.
 
-**Reference run.** The stats page also has a saved full-scenario result in the repo as JSON. It loads instantly, even if the server is down.
+**Reference run.** The stats page also has a saved full-scenario result in the repo, `web/data/reference.json`. It loads instantly, even if the server is down (section 12.2).
 
 ### 12.5 The admin key
 
@@ -643,7 +667,7 @@ Compare global Thompson sampling, per-segment Thompson sampling and the hierarch
 | 3 ✓ | Django API, Redis and the worker | A scripted client's clicks show up in the posterior at once, late clicks are excluded, paused windows resume with their remaining time, two concurrent clients get independent draws, and replaying Postgres rebuilds identical posteriors. |
 | 4 ✓ | Game page with two slots and dismiss buttons | Playable against the local stack, with impressions, clicks, dismissals and pauses logged. A browser test drives the real page against the local API and worker: the click is counted within 1.5 s, only the clicked slot changes on return, "not interested" swaps the ad for another arm, and closing the page closes its windows. |
 | 5 ✓ | HTTP bot runner and the demo scenario | Done. A five-minute live run on the demo scenario (3,310 pageviews, 430 clicks, no errors, one click logged as late) lost 44.5 clicks to regret, inside the offline simulator's 90% band of 18 to 51 for the same five minutes (40 seeds, median 32). It gave the best ad 42.9% of traffic against 45.3% offline, and it reached a conclusive result naming the right winner. |
-| 6 | Stats page and experiments | All panels in 12.2 working, plus the reference run. New live or bots experiment, the experiment list, make active and delete work behind the admin key, and switching mid-window leaves both posteriors correct. |
+| 6 ✓ | Stats page and experiments | Done. A browser test unlocks the admin panel (a wrong key is refused), creates a bots experiment, runs bots for a minute and sees the history charts appear, stops them, makes the old experiment active again, deletes the test one, and then blocks the API to check that the saved run loads with all six charts. Every chart fits its box. Switching mid-window is covered by the API tests (in-flight ads stay with their experiment). |
 | 7 | Guardrail, stopping rule and drift scenario | The neon-flash arms paused, the conclusive time reported, and discounted Thompson sampling recovering after the drift. |
 | 8 | Deployment and README assets | The API runs on the free VM behind HTTPS, the site is live on github.io, and the README has the diagram, plots, screenshots and GIFs. |
 | **Checkpoint** | Test and review the vanilla results | |

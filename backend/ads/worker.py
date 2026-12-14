@@ -21,13 +21,30 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from adbandit import DismissGuardrail
+from functools import lru_cache
+
+import numpy as np
+
+from adbandit import DismissGuardrail, StoppingRule, load_scenario
+from adbandit.figures import uniform_regret_increment
 from ads import store
-from ads.models import ArmPause, Click, Dismissal, Experiment, Impression, Visitor
+from ads.catalog import catalog
+from ads.models import ArmPause, Click, Dismissal, Experiment, Impression, Snapshot, Visitor
 from ads.serving import read_state
 
 log = logging.getLogger("ads.worker")
 GUARDRAIL = DismissGuardrail()
+STOPPING = StoppingRule()
+
+
+@lru_cache(maxsize=16)
+def _truth(scenario: str):
+    """The scenario's true CTRs and best-pair value. Only used to score bot traffic (regret)."""
+    try:
+        sc = load_scenario(scenario)
+    except (FileNotFoundError, ValueError):
+        return None
+    return np.asarray(sc.ctrs_at(0.0)), sc.best_pair_value(0.0)
 
 
 def _dt(epoch: str | float) -> datetime:
@@ -38,6 +55,7 @@ class Worker:
     def __init__(self, batch: int = 500):
         self.batch = batch
         self.last_guardrail = 0.0
+        self.last_snapshot = 0.0
 
     def run_forever(self, block_ms: int = 1000) -> None:
         log.info("worker started")
@@ -57,6 +75,9 @@ class Worker:
         if t - self.last_guardrail >= settings.GUARDRAIL_EVERY_SECONDS:
             self.run_guardrail()
             self.last_guardrail = t
+        if t - self.last_snapshot >= settings.SNAPSHOT_EVERY_SECONDS:
+            self.snapshot()
+            self.last_snapshot = t
 
     def drain(self, now: float | None = None) -> None:
         """Process everything currently waiting (used by tests and management commands)."""
@@ -82,14 +103,18 @@ class Worker:
             exp = int(e["experiment"])
             if exp not in live:
                 continue  # its experiment was deleted while the event was in flight
-            if e["type"] == "click" and e["outcome"] == "counted":
+            if e["type"] == "impression":
+                pipe.hincrby(store.arms_key(exp), f"{e['arm']}:n", 1)
+                if e["bot"] == "1":
+                    pipe.hincrby(store.arms_key(exp), f"{e['arm']}:nb", 1)
+            elif e["type"] == "click" and e["outcome"] == "counted":
                 pipe.hincrby(store.arms_key(exp), f"{e['arm']}:s", 1)
             elif e["type"] == "dismiss":
                 pipe.hincrby(store.arms_key(exp), f"{e['arm']}:d", 1)
         # Counts changed (close events stand for no-clicks the close script already added), so the
         # cached stats are stale. Dropping them means the next stats request shows this batch.
         for exp in live:
-            pipe.delete(store.stats_key(exp))
+            pipe.delete(store.stats_key(exp), store.stats_key(exp) + ":full")
         pipe.set(store.WORKER_LAST_ID, entries[-1][0])
         pipe.xtrim(store.EVENTS, maxlen=100_000, approximate=True)
         pipe.execute()
@@ -175,6 +200,60 @@ class Worker:
             close(keys=keys, args=[imp, repr(now), "stale", settings.PAUSE_LIMIT_SECONDS], client=pipe)
         return sum(1 for res in pipe.execute() if res >= 0)
 
+    # --- snapshots and the stopping rule ---------------------------------------------------
+
+    def snapshot(self) -> Snapshot | None:
+        """Record the active experiment's state, if anything was served since the last snapshot.
+
+        Also marks the moment the experiment first becomes conclusive (section 7.2 of the design).
+        """
+        r = store.client()
+        exp_id = r.get(store.ACTIVE)
+        if exp_id is None:
+            return None
+        exp = Experiment.objects.filter(pk=int(exp_id)).first()
+        if exp is None:
+            return None
+        counts = r.hgetall(store.arms_key(exp.id))
+        n_arms = len(catalog())
+        served = [int(counts.get(f"{a}:n", 0)) for a in range(n_arms)]
+        served_bot = [int(counts.get(f"{a}:nb", 0)) for a in range(n_arms)]
+        last = exp.snapshots.order_by("-at").first()
+        if last is not None and last.served == served:
+            return None  # no traffic since the last one; don't fill the table while idle
+        if last is None and not any(served):
+            return None
+
+        state = read_state(exp.id, r)
+        check = STOPPING.evaluate(state, np.random.default_rng())
+        regret, uniform = (last.regret, last.uniform_regret) if last else (0.0, 0.0)
+        truth = _truth(exp.scenario) if exp.kind == Experiment.Kind.BOTS else None
+        if truth is not None:
+            pop, best = truth
+            new_bot = np.array(served_bot) - np.array(last.served_bot if last else [0] * n_arms)
+            regret += float((new_bot * (best / 2 - pop)).sum())
+            uniform += uniform_regret_increment(new_bot.sum() / 2, pop)
+        now = timezone.now()
+        snap = Snapshot.objects.create(
+            experiment=exp,
+            at=now,
+            served=served,
+            served_bot=served_bot,
+            successes=state.successes.astype(int).tolist(),
+            failures=state.failures.astype(int).tolist(),
+            dismissals=state.dismissals.tolist(),
+            p_best=[round(float(p), 4) for p in check.p_best],
+            value_remaining=float(check.value_remaining_95),
+            regret=regret,
+            uniform_regret=uniform,
+        )
+        if check.conclusive and exp.concluded_at is None:
+            Experiment.objects.filter(pk=exp.id, concluded_at__isnull=True).update(
+                concluded_at=now, config={**exp.config, "conclusive_reason": check.reason, "leader": check.leader}
+            )
+            log.info("experiment %s is conclusive (%s): arm %s", exp.id, check.reason, check.leader)
+        return snap
+
     # --- guardrail ------------------------------------------------------------------------
 
     def run_guardrail(self) -> list[int]:
@@ -202,6 +281,6 @@ class Worker:
                 },
             )
         r.hset(store.status_key(exp), mapping={str(a): "paused" for a in to_pause})
-        r.delete(store.stats_key(exp))
+        r.delete(store.stats_key(exp), store.stats_key(exp) + ":full")
         log.info("experiment %s: paused arms %s", exp, to_pause)
         return to_pause

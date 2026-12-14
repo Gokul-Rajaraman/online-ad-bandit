@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stats · Online Advertising with Thompson Sampling</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%227%22 fill=%22%23338ced%22/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/site.css">
+  <link rel="stylesheet" href="css/stats.css">
+  <script src="https://cdn.plot.ly/plotly-basic-2.35.2.min.js" charset="utf-8" defer></script>
+</head>
+<body>
+  <header class="site">
+    <div>
+      <h1>Live stats</h1>
+      <p>What the ad allocation agent has learned so far, from every impression, click and "not interested".
+         All numbers and charts are computed in Python on the server.</p>
+    </div>
+    <nav>
+      <a href="index.html">Play the game</a>
+      <a href="https://github.com/Gokul-Rajaraman/online-ad-bandit#how-the-bandit-works">How it works</a>
+    </nav>
+  </header>
+
+  <main class="stats">
+    <div class="notice" id="reference-notice">The server is asleep or offline, so this page shows a saved run
+      of the offline simulator instead: the default scenario, one simulated hour, Thompson sampling.</div>
+
+    <section class="toolbar">
+      <label>Experiment
+        <select id="experiment-select" aria-label="Experiment"></select>
+      </label>
+      <span class="badge" id="status-badge"></span>
+      <span class="muted" id="status-detail"></span>
+      <span class="spacer"></span>
+      <button type="button" class="button ghost" id="admin-button">Admin</button>
+    </section>
+
+    <section class="panel admin" id="admin-panel" hidden>
+      <div class="admin-unlock" id="admin-unlock">
+        <h2>Admin</h2>
+        <p class="sub">The admin key lets you start, switch and delete experiments and run bots. It stays in this tab
+          only and is cleared when you close it.</p>
+        <form id="admin-form" class="row">
+          <input type="password" id="admin-key" autocomplete="off" placeholder="Admin key" aria-label="Admin key" required>
+          <button type="submit" class="button">Unlock</button>
+          <span class="error" id="admin-error"></span>
+        </form>
+      </div>
+      <div class="admin-controls" id="admin-controls" hidden>
+        <div class="admin-grid">
+          <form id="new-experiment" class="card">
+            <h3>New experiment</h3>
+            <p class="sub">Starts from the prior and becomes active. The current one is archived, not deleted.</p>
+            <input id="new-name" placeholder="Name, e.g. Demo for a friend" maxlength="100" required>
+            <div class="row">
+              <label><input type="radio" name="kind" value="live" checked> Live: real visitors only</label>
+              <label><input type="radio" name="kind" value="bots"> Bots build the posterior</label>
+            </div>
+            <label class="row" id="scenario-row" hidden>Scenario
+              <select id="new-scenario">
+                <option value="demo">demo: clear winner in about five minutes</option>
+                <option value="default">default: closer race</option>
+              </select>
+            </label>
+            <button type="submit" class="button">Create and make active</button>
+          </form>
+          <form id="bots-form" class="card">
+            <h3>Bots</h3>
+            <p class="sub" id="bots-status">Bots only run on the active experiment, and never on a live one.</p>
+            <div class="row">
+              <label>Minutes <input id="bot-minutes" type="number" min="1" max="15" value="5" required></label>
+              <label>Rate
+                <select id="bot-rate"><option value="slow">slow (1 new bot every 2 s)</option>
+                  <option value="fast" selected>fast (2 new bots a second)</option></select>
+              </label>
+            </div>
+            <div class="row">
+              <button type="submit" class="button" id="bots-start">Start bots</button>
+              <button type="button" class="button ghost" id="bots-stop">Stop</button>
+            </div>
+          </form>
+        </div>
+        <h3>All experiments</h3>
+        <table class="table" id="experiment-table"></table>
+        <div class="row end">
+          <span class="error" id="admin-action-error"></span>
+          <button type="button" class="button ghost" id="forget-key">Forget key</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="tiles" id="tiles"></section>
+
+    <section class="panel">
+      <h2>Leaderboard</h2>
+      <p class="sub">Sorted by estimated click-through rate. P(best) is the posterior probability that the ad has the
+        highest true rate.</p>
+      <div class="table-wrap"><table class="table" id="leaderboard"></table></div>
+    </section>
+
+    <section class="chart wide off" id="fig-posteriors"></section>
+    <section class="chart wide off" id="fig-traffic"></section>
+    <div class="chart-grid">
+      <section class="chart off" id="fig-regret"></section>
+      <section class="chart off" id="fig-worn_vs_shoe"></section>
+      <section class="chart off" id="fig-position"></section>
+      <section class="chart off" id="fig-click_delay"></section>
+    </div>
+
+    <section class="panel">
+      <h2>Guardrail</h2>
+      <p class="sub">An ad is paused when the agent is 95% sure its "not interested" rate is above 2% (after at least
+        300 impressions). At least two ads always stay on.</p>
+      <div id="pauses"></div>
+    </section>
+
+    <section class="panel">
+      <h2>System health</h2>
+      <div class="tiles small" id="health"></div>
+    </section>
+  </main>
+
+  <script type="module" src="js/stats.js"></script>
+</body>
+</html>

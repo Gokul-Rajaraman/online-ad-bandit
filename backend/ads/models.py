@@ -105,6 +105,29 @@ class Dismissal(models.Model):
     dismissed_at = models.DateTimeField()
 
 
+class Snapshot(models.Model):
+    """The state of one experiment every 10 s while it gets traffic, for the history charts.
+
+    Per-arm lists are indexed by arm id. Counts are cumulative since the experiment started.
+    """
+
+    experiment = models.ForeignKey(Experiment, on_delete=models.CASCADE, related_name="snapshots")
+    at = models.DateTimeField()
+    served = models.JSONField()  # impressions served, all visitors
+    served_bot = models.JSONField()  # impressions served to bots
+    successes = models.JSONField()
+    failures = models.JSONField()
+    dismissals = models.JSONField()
+    p_best = models.JSONField()
+    value_remaining = models.FloatField()
+    regret = models.FloatField(default=0.0)  # bot traffic only, scored with the scenario's truth
+    uniform_regret = models.FloatField(default=0.0)  # what a uniform split would have lost
+
+    class Meta:
+        ordering = ["at"]
+        indexes = [models.Index(fields=["experiment", "at"])]
+
+
 class ArmPause(models.Model):
     """An arm the dismiss-rate guardrail paused within one experiment."""
 

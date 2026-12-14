@@ -2,7 +2,7 @@
 
 A small website that shows two shoe ads next to a browser game and uses Thompson sampling to decide which ads to show. Simulated visitors with known, hidden preferences supply the traffic, so every decision the bandit makes can be scored against the truth.
 
-**Status:** the bandit, the simulator, the ad creatives, the Django backend, the game page and the live bot runner are done. The stats page and the public deployment are next (see [Roadmap](#roadmap)).
+**Status:** the bandit, the simulator, the ad creatives, the Django backend, the game page, the live bot runner and the stats page are done. The public deployment is next (see [Roadmap](#roadmap)).
 
 ## The question
 
@@ -141,9 +141,9 @@ The full design, including the data model, failure handling and the personalizat
 - [x] Ad creatives and catalog
 - [x] Ad slots with per-slot clocks, browser-tested, and the demo-ad landing page
 - [x] Django API, Redis, Postgres and the worker, with tests against real Postgres and Redis
-- [x] Game page (Sole Runner) wired to the API, with a live "what the bandit believes" panel
+- [x] Game page (Sole Runner) wired to the API, with a live "what the ad allocation agent believes" panel
 - [x] Live bot runner, checked against the offline simulator
-- [ ] Stats page with experiment history (new live or bots experiment, view, make active, delete)
+- [x] Stats page with experiment history (new live or bots experiment, view, make active, delete) and a saved run for when the server is down
 - [ ] Deployment: GitHub Pages frontend, API on a free VM
 - [ ] Personalization by visitor segment, with a hierarchical prior
 
@@ -160,6 +160,7 @@ docker compose up -d            # Postgres and Redis for the backend
 pytest                          # unit, simulation and API tests
 python -m sim.run --seeds 50    # offline experiments, a few minutes on 8 cores
 python -m sim.plot              # figures in docs/figures, table in sim/results/summary.md
+python -m sim.reference         # the saved run the stats page shows when the API is down
 python ads/generate.py          # rebuild the 40 ad creatives from ads/photos
 ```
 
@@ -190,7 +191,7 @@ curl -X POST localhost:8000/api/bots -H "X-Admin-Key: dev-admin-key" \
      -H "Content-Type: application/json" -d '{"minutes": 5, "rate": "fast"}'
 ```
 
-Then serve the repo with `python -m http.server 8080` and open `http://localhost:8080/web/index.html` to play and click ads against your local API.
+Then serve the repo with `python -m http.server 8080` and open `http://localhost:8080/web/index.html` to play and click ads against your local API. `http://localhost:8080/web/stats.html` shows the stats; its Admin button takes the dev key, `dev-admin-key`, and does everything the curl commands above do.
 
 With the same static server, `http://localhost:8080/web/rotation-demo.html` shows the ad rotation on its own. That preview picks ads at random; on the live site the API chooses them.
 
@@ -202,7 +203,7 @@ backend/    Django API, Redis scripts, the worker and experiment management
 bots_runner/ bots that visit the API, on demand
 ads/        photos, the creative generator, 40 SVG creatives and the catalog
 sim/        offline experiments and figures
-web/        static site: the game page, ad slots and API client; stats page next
+web/        static site: the game page, the stats page, ad slots and the API client
 tests/      unit tests, short simulation tests and API tests
 docs/       design document and figures
 ```

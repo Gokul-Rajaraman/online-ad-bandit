@@ -21,11 +21,13 @@ EVENTS = "events"
 PENDING = "pending"  # impression id -> deadline (epoch seconds)
 PAUSED = "paused"  # impression id -> when it was paused
 WORKER_LAST_ID = "worker:last_id"
+SLOTS_MS = "metrics:slots_ms"  # recent /api/slots durations, newest first
 BOTS_RUN = "bots:run"  # hash: experiment, scenario, rate, until (read by bots_runner.service)
 
 
 def arms_key(exp: int) -> str:
-    """Hash of counts per arm: '{arm}:s' clicks, '{arm}:f' no-clicks, '{arm}:d' dismissals."""
+    """Hash of counts per arm: '{arm}:s' clicks, '{arm}:f' no-clicks, '{arm}:d' dismissals,
+    '{arm}:n' impressions served and '{arm}:nb' impressions served to bots."""
     return f"exp:{exp}:arms"
 
 

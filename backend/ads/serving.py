@@ -141,6 +141,14 @@ def serve(user: str, sides=SIDES, showing=None, session=None, is_bot=False) -> t
     return exp, served
 
 
+def record_latency(ms: float) -> None:
+    """Keep the last 1,000 /api/slots durations for the stats page's health panel."""
+    pipe = store.client().pipeline(transaction=False)
+    pipe.lpush(store.SLOTS_MS, round(ms, 2))
+    pipe.ltrim(store.SLOTS_MS, 0, 999)
+    pipe.execute()
+
+
 def click(user: str, imp_id: str) -> tuple[str, int | None]:
     """Record a click. Returns (outcome, arm): counted, late, duplicate or unknown."""
     keys = [store.imp_key(imp_id), store.EVENTS]

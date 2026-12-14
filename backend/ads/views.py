@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import time
 import uuid
 from functools import wraps
 from urllib.parse import urlencode
@@ -117,7 +118,9 @@ def slots(request):
     if showing is not None and (not isinstance(showing, int) or isinstance(showing, bool)):
         raise BadRequest("showing must be an arm id")
 
+    started = time.perf_counter()
     exp, ads = serving.serve(user, sides, showing, session=session, is_bot=_is_bot(request))
+    serving.record_latency((time.perf_counter() - started) * 1000)
     return JsonResponse(
         {
             "experiment": exp,
@@ -194,6 +197,8 @@ def stats_view(request):
         raise BadRequest("experiment must be an id") from e
     if not Experiment.objects.filter(pk=exp).exists():
         return JsonResponse({"error": "no such experiment"}, status=404)
+    if request.GET.get("figures") == "1":
+        return JsonResponse(stats.full(exp))
     return JsonResponse(stats.summary(exp))
 
 

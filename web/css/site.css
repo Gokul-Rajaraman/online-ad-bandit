@@ -4,7 +4,7 @@
   --muted: #9c9c9c;
   --line: #333333;
   --accent: #338ced;
-  --accent-soft: #1f4a7a; /* the 95% interval behind each estimate */
+  --accent-soft: #447ab5; /* the 95% interval behind each estimate */
   --surface: #191919;
   --panel: #222222;
 }
@@ -79,8 +79,20 @@ header.site nav a:hover { text-decoration: underline; }
 .arm-rows .num { text-align: right; font-variant-numeric: tabular-nums; }
 .arm-rows .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .arm-rows .paused { color: var(--muted); }
+/* Each row: a light track for the whole axis (0 to the max in the header), the 95% interval on top
+   of it, and a marker at the estimate. */
 .bar-track { position: relative; height: 10px; }
-.bar-ci { position: absolute; top: 4px; height: 2px; background: var(--accent-soft); border-radius: 1px; }
+.bar-track::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 4px;
+  height: 2px;
+  border-radius: 1px;
+  background: rgba(239, 239, 239, 0.35);
+}
+.bar-ci { position: absolute; top: 3px; height: 4px; background: var(--accent-soft); border-radius: 2px; }
 .bar-mean { position: absolute; top: 0; width: 4px; height: 10px; margin-left: -2px; background: var(--accent); border-radius: 2px; }
 
 .panel .totals { margin-top: 10px; color: var(--muted); font-size: 12px; }
