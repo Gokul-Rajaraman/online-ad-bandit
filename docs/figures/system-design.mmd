@@ -1,0 +1,30 @@
+flowchart LR
+    subgraph Browser["Visitor's browser"]
+        P["Page on GitHub Pages<br/>game, two ad slots,<br/>stats charts"]
+    end
+
+    subgraph VM["Server: one small VM running Docker Compose"]
+        C["Caddy<br/>HTTPS"]
+        D["Django API<br/>Thompson sampling, stats, figures"]
+        R[("Redis<br/>posteriors, event stream,<br/>open click windows")]
+        W["Worker<br/>closes 15 s windows,<br/>updates posteriors, guardrails"]
+        G[("Postgres<br/>every impression and click,<br/>snapshots")]
+        B["Bot runner<br/>simulated visitors"]
+    end
+
+    P -- "get ads, click, dismiss, stats" --> C
+    B -- "same API as real visitors" --> C
+    C --> D
+    D -- "read posteriors,<br/>push events" --> R
+    D -- "read history" --> G
+    W -- "read events,<br/>update posteriors" --> R
+    W -- "write history" --> G
+
+    classDef web fill:#dbeafe,stroke:#1d4ed8,color:#0f172a
+    classDef app fill:#dcfce7,stroke:#15803d,color:#0f172a
+    classDef data fill:#fef3c7,stroke:#b45309,color:#0f172a
+    classDef sim fill:#f3e8ff,stroke:#7e22ce,color:#0f172a
+    class P,C web
+    class D,W app
+    class R,G data
+    class B sim
