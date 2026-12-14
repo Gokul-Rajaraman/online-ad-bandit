@@ -79,3 +79,10 @@ def test_bots_visit_through_the_public_api(live_server, r, catalog, worker, sett
     counted = Click.objects.filter(impression__experiment=exp, late=False).count()
     assert counted == stats.outcomes.get("counted", 0) == stats.clicks
     assert imps.filter(reward=1).count() == counted
+
+
+@pytest.mark.django_db
+def test_admin_check_tells_a_right_key_from_a_wrong_one(client, admin):
+    assert client.post("/api/admin/check", **admin).json() == {"ok": True}
+    assert client.post("/api/admin/check", HTTP_X_ADMIN_KEY="guess").status_code == 403
+    assert client.post("/api/admin/check").status_code == 403

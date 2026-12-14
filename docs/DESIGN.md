@@ -359,9 +359,24 @@ The best pair is worn + classic fade with worn + classic static. The race for se
 - A session lasts Geometric(mean 8) rotations, so about two minutes.
 - After a session ends, the bot returns for another session with probability 0.4, after an exponential gap. Its `uid` and its preferences stay the same.
 
-### 8.4 Time compression
+### 8.4 The live bot runner
 
-Every experiment has a speed factor k. The rotation interval and the click window for bot impressions both shrink by k, so an hour of simulated traffic takes 60/k minutes. The server stores both wall-clock time and experiment time (`(wall − start) · k`), and every chart uses experiment time. Human visitors always run at real speed, with a 15 s rotation and window.
+`bots_runner` is a separate process that visits the site through the public API, the same requests a browser makes. Each bot comes from `adbandit.bots`, the model the offline simulator uses, and reacts on the same schedule: it asks for a pair, clicks or dismisses after its own delay, and asks for the next pair 15 s later. Its requests carry a bot key header, so its visitors are stored as bots and the stats page can separate them from people.
+
+```
+ admin: POST /api/bots {minutes, rate}  ──►  Redis "bots:run" (experiment, scenario, rate, until)
+                                                   │ checked every 2 s
+ bots_runner ◄─────────────────────────────────────┘
+   │ until the time is up, or the run is cancelled, or another experiment becomes active:
+   │   new bot arrives (Poisson: slow 0.5/s, fast 2/s)
+   │     └─ session of ~8 rotations: POST /api/slots → maybe GET the click link or POST /api/dismiss
+   ▼
+ the same API, worker and posterior as human visitors
+```
+
+Bots run in real time. Compressing time for them would also mean shortening the server's 15 s click windows, which human visitors share, so long horizons are left to the offline simulator. A five-minute live run is enough to watch the posterior settle on the demo scenario. Live experiments refuse bots, a run lasts at most 15 minutes, and the runner caps bots online at once (400 by default) to protect a small server.
+
+**Check against the simulator.** The live system and the simulator should agree, since they share the bot model and the bandit code. Section 16 (phase 5) records the comparison.
 
 ## 9. Non-stationarity
 
@@ -506,11 +521,38 @@ The live demo is meant to stay open: you play, click ads, and watch the posterio
    snapshots kept
 ```
 
-**Who can change it.** The site is public, so anyone can watch the active experiment, play and click ads. Creating, switching, deleting and changing bot settings need an admin key. You enter it once on the stats page, and it's stored in your browser. Without that, a stranger could reset your demo while you're showing it to someone.
+**Who can change it.** The site is public, so anyone can watch the active experiment, play and click ads. Creating, switching, deleting and starting bots need the admin key (section 12.5). Without it, a stranger could reset your demo while you're showing it to someone.
 
 **Bots on demand.** Bots never run unattended. An experiment with bots on runs them for a set time (default five minutes) and then turns them off. The free server then sits idle the rest of the time, and only real visitors' clicks keep feeding the active experiment.
 
 **Reference run.** The stats page also has a saved full-scenario result in the repo as JSON. It loads instantly, even if the server is down.
+
+### 12.5 The admin key
+
+One secret controls the demo. Everything else on the site is public.
+
+| Needs the key | Public |
+|---|---|
+| New experiment, make active, delete | Play the game, see and click ads, "not interested" |
+| Start or stop bots | Stats, the experiment list, whether bots are running |
+
+```
+ stats page                        Caddy (HTTPS)          Django
+ ──────────                        ─────────────          ──────
+ "Admin" → type the key once
+ POST /api/admin/check ──────────► ───────────────────►  compare with ADMIN_KEY
+   X-Admin-Key: <key>                                     (constant-time compare)
+            ◄─────────────── 200 ok / 403 ────────────────┘
+ key kept in sessionStorage
+ every admin action sends the same X-Admin-Key header ──► 403 unless it matches
+```
+
+- **Making the key.** `python -c "import secrets; print(secrets.token_urlsafe(32))"` prints 43 random characters (256 bits), far too many to guess. It goes in the server's `.env` file as `ADMIN_KEY=...`. That file is never committed, and in production the server refuses to start if the key is still the dev default.
+- **Sending it.** Admin requests carry the key in an `X-Admin-Key` header, only over HTTPS. A header can't be attached by another website the way a cookie is sent automatically, so a malicious page can't trigger admin actions through your browser. CORS only lets the GitHub Pages origin send that header at all.
+- **Checking it.** Django compares it with `hmac.compare_digest`, which takes the same time whether the first character or the last one is wrong, so timing reveals nothing.
+- **Keeping it in the browser.** The stats page keeps the key in `sessionStorage`: it lasts until you close the tab and isn't shared with other tabs. All of a user's GitHub Pages sites share one origin (`<user>.github.io`), so the key isn't kept in `localStorage`, which every one of those sites could read. A "Forget key" button clears it.
+- **Changing it.** Put a new value in `.env` and restart the API container. The old key stops working at once.
+- **Not the Django admin.** `/admin/` is Django's own table browser, with a separate superuser username and password. The admin key doesn't open it.
 
 ## 13. Deployment
 
@@ -600,7 +642,7 @@ Compare global Thompson sampling, per-segment Thompson sampling and the hierarch
 | 2 ✓ | Ad generator and catalog | 40 animated SVG creatives for 8 arms, loaded into Postgres. |
 | 3 ✓ | Django API, Redis and the worker | A scripted client's clicks show up in the posterior at once, late clicks are excluded, paused windows resume with their remaining time, two concurrent clients get independent draws, and replaying Postgres rebuilds identical posteriors. |
 | 4 ✓ | Game page with two slots and dismiss buttons | Playable against the local stack, with impressions, clicks, dismissals and pauses logged. A browser test drives the real page against the local API and worker: the click is counted within 1.5 s, only the clicked slot changes on return, "not interested" swaps the ad for another arm, and closing the page closes its windows. |
-| 5 | HTTP bot runner and the demo scenario | Live regret matches the offline simulator within its bands, and the demo finishes in about five minutes. |
+| 5 ✓ | HTTP bot runner and the demo scenario | Done. A five-minute live run on the demo scenario (3,310 pageviews, 430 clicks, no errors, one click logged as late) lost 44.5 clicks to regret, inside the offline simulator's 90% band of 18 to 51 for the same five minutes (40 seeds, median 32). It gave the best ad 42.9% of traffic against 45.3% offline, and it reached a conclusive result naming the right winner. |
 | 6 | Stats page and experiments | All panels in 12.2 working, plus the reference run. New live or bots experiment, the experiment list, make active and delete work behind the admin key, and switching mid-window leaves both posteriors correct. |
 | 7 | Guardrail, stopping rule and drift scenario | The neon-flash arms paused, the conclusive time reported, and discounted Thompson sampling recovering after the drift. |
 | 8 | Deployment and README assets | The API runs on the free VM behind HTTPS, the site is live on github.io, and the README has the diagram, plots, screenshots and GIFs. |

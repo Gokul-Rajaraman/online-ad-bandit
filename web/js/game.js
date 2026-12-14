@@ -24,25 +24,37 @@ const OBSTACLES = [
   { kind: "puddle", w: 60, h: 8, weight: 2 },
 ];
 
+// A night run: dark sky, moon and stars, a floodlit track.
 const COLORS = {
-  skyTop: "#cfe6fb",
-  skyBottom: "#f4f9ff",
-  sun: "#ffd98a",
-  hillFar: "#b9dcc4",
-  hillNear: "#8fc7a0",
-  track: "#d8643c",
-  trackEdge: "#b94f2c",
-  lane: "#fbe3d6",
-  cone: "#f47230",
-  coneStripe: "#ffffff",
-  hurdle: "#257de0",
-  puddle: "#7fb6e8",
-  shoe: "#2b2d42",
-  shoeAccent: "#00b894",
+  skyTop: "#0b1220",
+  skyBottom: "#1b2740",
+  moon: "#e9e4cf",
+  star: "#c9d3e6",
+  hillFar: "#1c2c36",
+  hillNear: "#22392f",
+  track: "#9a3f22",
+  trackEdge: "#7a2f18",
+  lane: "#d9a58f",
+  cone: "#e76624",
+  coneStripe: "#f2f2f2",
+  hurdle: "#338ced",
+  hurdleLegs: "#9c9c9c",
+  puddle: "#3d6a94",
+  shoe: "#6aabf1", // sky blue upper
+  shoeAccent: "#00a888",
+  laces: "#2b2d42",
   sole: "#ffffff",
-  text: "#191919",
-  muted: "#666666",
+  text: "#efefef",
+  muted: "#9c9c9c",
+  overlay: "rgba(25, 25, 25, 0.88)",
 };
+
+// Fixed star positions (x, y, size) so the sky doesn't flicker between frames.
+const STARS = Array.from({ length: 40 }, (_, i) => [
+  (i * 151) % W,
+  8 + ((i * 67) % 110),
+  i % 7 === 0 ? 1.6 : 1,
+]);
 
 export class SoleRunner {
   constructor(canvas, { onScore } = {}) {
@@ -204,9 +216,19 @@ export class SoleRunner {
     c.fillStyle = sky;
     c.fillRect(0, 0, W, H);
 
-    c.fillStyle = COLORS.sun;
+    // Stars drift very slowly; the moon stays put.
+    c.fillStyle = COLORS.star;
+    for (const [x, y, size] of STARS) {
+      const sx = (((x - this.scenery * 0.02) % W) + W) % W;
+      c.fillRect(sx, y, size, size);
+    }
+    c.fillStyle = COLORS.moon;
     c.beginPath();
-    c.arc(520, 58, 26, 0, Math.PI * 2);
+    c.arc(520, 56, 22, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = sky; // a second circle filled with the sky turns it into a crescent
+    c.beginPath();
+    c.arc(530, 50, 19, 0, Math.PI * 2);
     c.fill();
 
     this.#hills(c, COLORS.hillFar, 0.15, 150, 18, 0.011);
@@ -268,7 +290,7 @@ export class SoleRunner {
       c.fillRect(o.x, top, o.w, 7); // bar
       c.fillStyle = COLORS.coneStripe;
       c.fillRect(o.x + o.w / 2 - 3, top, 6, 7);
-      c.fillStyle = COLORS.shoe;
+      c.fillStyle = COLORS.hurdleLegs;
       c.fillRect(o.x + 2, top + 7, 3, o.h - 7); // legs
       c.fillRect(o.x + o.w - 5, top + 7, 3, o.h - 7);
     } else {
@@ -313,7 +335,7 @@ export class SoleRunner {
     c.moveTo(-14, -11);
     c.quadraticCurveTo(0, -16, 14, -11);
     c.stroke();
-    c.strokeStyle = COLORS.sole;
+    c.strokeStyle = COLORS.laces;
     c.lineWidth = 1.5;
     for (let i = 0; i < 3; i++) {
       c.beginPath();
@@ -340,7 +362,7 @@ export class SoleRunner {
     }[this.state];
     if (message) {
       c.textAlign = "center";
-      c.fillStyle = "rgba(255, 255, 255, 0.85)";
+      c.fillStyle = COLORS.overlay;
       c.beginPath();
       c.roundRect(W / 2 - 170, 70, 340, 40, 8);
       c.fill();

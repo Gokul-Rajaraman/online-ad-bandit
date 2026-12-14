@@ -1,8 +1,8 @@
-# Thompson-sampling ad allocation 👟
+# Online Advertising with Thompson Sampling 👟
 
 A small website that shows two shoe ads next to a browser game and uses Thompson sampling to decide which ads to show. Simulated visitors with known, hidden preferences supply the traffic, so every decision the bandit makes can be scored against the truth.
 
-**Status:** the bandit, the simulator and the ad creatives are done. The Django backend, the game page and the live demo on GitHub Pages are in progress (see [Roadmap](#roadmap)).
+**Status:** the bandit, the simulator, the ad creatives, the Django backend, the game page and the live bot runner are done. The stats page and the public deployment are next (see [Roadmap](#roadmap)).
 
 ## The question
 
@@ -129,7 +129,8 @@ Some choices worth explaining:
 - **Several visitors at once.** Each request gets its own random draw, so two people on the site usually see different ads. Only the worker writes to the posteriors, so clicks that arrive at the same moment are applied one after another and none is lost.
 - **Experiments can be restarted, restored and deleted.** "New experiment" starts a fresh posterior and archives the old one with all its events and stats. A *live* experiment has no bots, so every click comes from real visitors and moves the posterior visibly. A *bots* experiment lets the bots build the posterior first. Any archived experiment can be viewed, made active again or deleted. Every impression carries its experiment's id, so switching mid-rotation never mixes data. These controls need an admin key, so visitors can watch and click but can't reset the demo.
 - **Clicking an ad opens a new tab** that says it's a demo ad, so the page with the game and the ads keeps running.
-- **Bots only run on demand,** for about five minutes per experiment. The rest of the time the free-tier server is idle, and only real visitors' clicks feed the active experiment.
+- **Bots only run on demand,** for up to 15 minutes at a time. They're a separate process that visits through the same public API as a browser, using the same bot model as the offline simulator. The rest of the time the free-tier server is idle, and only real visitors' clicks feed the active experiment.
+- **One admin key guards the controls.** It's a 256-bit random string kept in the server's environment, sent in a header over HTTPS and compared in constant time. The stats page holds it only for the life of the tab. Details in [section 12.5 of the design](docs/DESIGN.md#125-the-admin-key).
 
 The full design, including the data model, failure handling and the personalization layer planned next, is in [docs/DESIGN.md](docs/DESIGN.md).
 
@@ -141,7 +142,7 @@ The full design, including the data model, failure handling and the personalizat
 - [x] Ad slots with per-slot clocks, browser-tested, and the demo-ad landing page
 - [x] Django API, Redis, Postgres and the worker, with tests against real Postgres and Redis
 - [x] Game page (Sole Runner) wired to the API, with a live "what the bandit believes" panel
-- [ ] Live bot runner
+- [x] Live bot runner, checked against the offline simulator
 - [ ] Stats page with experiment history (new live or bots experiment, view, make active, delete)
 - [ ] Deployment: GitHub Pages frontend, API on a free VM
 - [ ] Personalization by visitor segment, with a hierarchical prior
@@ -173,6 +174,22 @@ python manage.py runserver      # the API on http://127.0.0.1:8000
 python manage.py run_worker     # in a second terminal
 ```
 
+Bots, from the repo root in a third terminal:
+
+```bash
+python -m bots_runner --minutes 2 --rate fast   # run now against http://127.0.0.1:8000
+python -m bots_runner --serve                   # or wait for runs started with the admin key
+```
+
+Admin actions locally use the dev key:
+
+```bash
+curl -X POST localhost:8000/api/experiments -H "X-Admin-Key: dev-admin-key" \
+     -H "Content-Type: application/json" -d '{"name": "Demo", "kind": "bots", "scenario": "demo"}'
+curl -X POST localhost:8000/api/bots -H "X-Admin-Key: dev-admin-key" \
+     -H "Content-Type: application/json" -d '{"minutes": 5, "rate": "fast"}'
+```
+
 Then serve the repo with `python -m http.server 8080` and open `http://localhost:8080/web/index.html` to play and click ads against your local API.
 
 With the same static server, `http://localhost:8080/web/rotation-demo.html` shows the ad rotation on its own. That preview picks ads at random; on the live site the API chooses them.
@@ -182,6 +199,7 @@ With the same static server, `http://localhost:8080/web/rotation-demo.html` show
 ```
 adbandit/   bandit math, bot model, scenarios and the event-driven simulator
 backend/    Django API, Redis scripts, the worker and experiment management
+bots_runner/ bots that visit the API, on demand
 ads/        photos, the creative generator, 40 SVG creatives and the catalog
 sim/        offline experiments and figures
 web/        static site: the game page, ad slots and API client; stats page next

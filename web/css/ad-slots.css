@@ -3,8 +3,8 @@
   width: 240px;
   aspect-ratio: 480 / 860; /* fits the tallest creative; shorter ones sit centered */
   border-radius: 8px;
-  background: #f3f3f3;
-  border: 1px solid #e2e2e2;
+  background: #222222;
+  border: 1px solid #333333;
   overflow: hidden;
 }
 

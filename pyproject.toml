@@ -3,7 +3,7 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "thompson-ads"
+name = "online-ad-bandit"
 version = "0.1.0"
 description = "Thompson-sampling ad allocation with simulated traffic, a live demo and a stats page"
 readme = "README.md"

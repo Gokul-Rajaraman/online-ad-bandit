@@ -15,4 +15,5 @@ urlpatterns = [
     path("api/experiments/<int:exp_id>/activate", views.experiment_activate),
     path("api/experiments/<int:exp_id>", views.experiment_delete),
     path("api/bots", views.bots),
+    path("api/admin/check", views.admin_check),
 ]

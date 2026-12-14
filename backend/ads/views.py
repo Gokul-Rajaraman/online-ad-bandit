@@ -81,6 +81,14 @@ def admin_only(view):
     return wrapper
 
 
+@api
+@require_POST
+@admin_only
+def admin_check(request):
+    """Lets the stats page confirm a key before it shows the admin controls."""
+    return JsonResponse({"ok": True})
+
+
 def _is_bot(request) -> bool:
     key = request.headers.get("X-Bot-Key", "")
     return bool(key) and hmac.compare_digest(key.encode(), settings.BOT_KEY.encode())
