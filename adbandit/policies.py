@@ -13,6 +13,9 @@ import numpy as np
 
 from adbandit.posterior import ArmState
 
+# Every ad is shown this many times before Thompson sampling may push it aside.
+LEARNING_SHOWINGS = 10
+
 
 def _candidates(state: ArmState, avoid: Iterable[int]) -> tuple[np.ndarray, np.ndarray]:
     """Active arms, and a mask of the ones to use only as a last resort."""
@@ -52,9 +55,18 @@ class Policy(ABC):
 
 
 class Thompson(Policy):
-    """Multiple-play Thompson sampling: one posterior draw per arm, show the k largest."""
+    """Multiple-play Thompson sampling: one posterior draw per arm, show the k largest.
+
+    Learning phase: while an active arm has been shown fewer than `min_showings` times, it takes a
+    slot first (least shown first), and Thompson sampling fills the rest. Without it, a good arm
+    that gets no clicks in its first few showings can be starved: its posterior drops, it is rarely
+    drawn again, and it rarely gets the clicks it needs to recover.
+    """
 
     name = "thompson"
+
+    def __init__(self, min_showings: int = LEARNING_SHOWINGS):
+        self.min_showings = min_showings
 
     def select(self, state, k, rng, exclude=()):
         return self.select_with_draws(state, k, rng, exclude)[0]
@@ -68,7 +80,19 @@ class Thompson(Policy):
         draws = rng.beta(state.alpha[cand], state.beta[cand])
         per_arm = np.full(state.n_arms, np.nan)
         per_arm[cand] = draws
-        return _top_k(cand, draws, k, rng, avoided), per_arm
+
+        picks: list[int] = []
+        if self.min_showings > 0:
+            shown = state.showings()[cand]
+            young = (shown < self.min_showings) & ~avoided  # a visitor's dismissed ads are never forced
+            if young.any():
+                # Least shown first; ties broken at random so no arm is always first.
+                order = np.lexsort((rng.random(int(young.sum())), shown[young]))
+                picks = [int(a) for a in cand[young][order[:k]]]
+        if len(picks) < k:
+            rest = ~np.isin(cand, picks)
+            picks += _top_k(cand[rest], draws[rest], k - len(picks), rng, avoided[rest])
+        return picks, per_arm
 
 
 class DiscountedThompson(Thompson):
@@ -76,7 +100,8 @@ class DiscountedThompson(Thompson):
 
     name = "thompson_discounted"
 
-    def __init__(self, half_life: float = 1800.0):
+    def __init__(self, half_life: float = 1800.0, min_showings: int = LEARNING_SHOWINGS):
+        super().__init__(min_showings)
         self.half_life = half_life
 
     def on_tick(self, state, dt):

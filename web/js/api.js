@@ -44,12 +44,15 @@ export class AdApi {
   }
 
   /** Ads for the given sides, in the shape AdSlots expects: {[side]: Ad}. */
-  async nextAds({ sides, showing }) {
+  async nextAds({ sides, showing, previous = {} }) {
     const other = Object.values(showing)[0];
+    // The photos on screen now: the new ads use other ones.
+    const onScreen = [...Object.values(showing), ...Object.values(previous)].map((ad) => ad.photo).filter(Boolean);
     const data = await this.#post("/api/slots", {
       s: this.session,
       sides,
       ...(other ? { showing: other.arm } : {}),
+      ...(onScreen.length ? { avoid_photos: onScreen } : {}),
     });
     this.experiment = data.experiment;
     return Object.fromEntries(
@@ -60,6 +63,7 @@ export class AdApi {
           href: ad.href,
           label: ad.label,
           arm: ad.arm,
+          photo: ad.photo,
           impressionId: ad.impression_id,
         },
       ]),

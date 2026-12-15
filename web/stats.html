@@ -95,7 +95,8 @@
     <section class="panel">
       <h2>Leaderboard</h2>
       <p class="sub">Sorted by estimated click-through rate. P(best) is the posterior probability that the ad has the
-        highest true rate.</p>
+        highest true rate. An ad marked "learning" hasn't had its first 10 showings yet; it gets a slot before
+        Thompson sampling takes over, so no ad is ruled out on a few unlucky views.</p>
       <div class="table-wrap"><table class="table" id="leaderboard"></table></div>
     </section>
 

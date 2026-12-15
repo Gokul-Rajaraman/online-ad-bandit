@@ -2,7 +2,7 @@
 
 A small website that shows two shoe ads next to a browser game and uses Thompson sampling to decide which ads to show. Simulated visitors with known, hidden preferences supply the traffic, so every decision the bandit makes can be scored against the truth.
 
-**Status:** the bandit, the simulator, the ad creatives, the Django backend, the game page, the live bot runner and the stats page are done, and the deployment files are written and tested locally. Putting it online is next (see [Roadmap](#roadmap)).
+**Live:** [play the game and watch the ads](https://gokul-rajaraman.github.io/online-ad-bandit/) · [stats page](https://gokul-rajaraman.github.io/online-ad-bandit/stats.html), where the running experiment's estimates, traffic and regret update every few seconds.
 
 ## The question
 
@@ -17,7 +17,7 @@ Each ad is one of ten photos with a "20% OFF" banner added below it. Two things 
 | | Neon: fluorescent banner, same fade |
 | | Neon flash: fluorescent colors that change every second |
 
-That makes 2 × 4 = 8 arms. The page shows two ads at a time, left and right, and each one stays for 15 seconds. When an arm is chosen, one of its five photos is picked at random, so the bandit learns about the photo type and banner style rather than one particular picture.
+That makes 2 × 4 = 8 arms. The page shows two ads at a time, left and right, and each one stays for 15 seconds. When an arm is chosen, one of its five photos is picked at random, so the bandit learns about the photo type and banner style rather than one particular picture. The pick skips the photos on screen, so a new ad never repeats the photo it replaces or the one beside it.
 
 <p align="center">
   <img src="ads/creatives/wearing_shoe_3__classic_fade.svg" width="180" alt="Worn photo, classic banner">
@@ -38,9 +38,11 @@ That makes 2 × 4 = 8 arms. The page shows two ads at a time, left and right, an
 - **Reward.** An ad earns 1 if it's clicked within 15 seconds of being shown, the time it stays on screen, and 0 otherwise. A click counts the moment it happens; a miss counts when the 15 seconds are up.
 - **Posterior.** Each arm's click-through rate has a Beta posterior, starting from a Beta(0.5, 9.5) prior (mean 5%, worth 10 impressions).
 - **Choosing ads.** For each request the server draws one sample from each arm's posterior and shows the highest: two for a fresh pair, one when only one slot needs a new ad. Which one goes left is a coin flip.
+- **Learning phase.** Every arm is shown 10 times before Thompson sampling may push it aside: an arm with fewer showings takes a slot first. Without it, a good ad that gets no clicks in its first few showings can be starved, because its posterior drops and it is rarely drawn again. This happened once on the live site, when the best ad got no clicks in its first 40 showings.
+- **Photos.** The photo is picked after the arm, never from the posterior, and every photo of an arm is skipped by the same rule, so each photo stays equally likely on average and the arms are still compared fairly.
 - **Position bias.** The simulated visitors click the left slot about 27% more often than the right. Randomizing positions spreads that bias evenly over all arms, so it doesn't change the ranking. The stats page measures it anyway.
 - **"Not interested."** Dismissals don't count as negative clicks. They feed a separate guardrail that pauses an arm once it's 95% sure the arm's dismiss rate is above 2%, but never leaves fewer than two arms running. A visitor's dismissed arms go to the back of the line for that visitor, so even someone who dismisses all eight still sees two ads.
-- **When to stop.** The experiment is conclusive once the leading arm has 2,000 impressions and either it's the best arm with 95% probability, or the most it could be losing to another arm is under 1% (this handles near-ties).
+- **When to stop.** The experiment is conclusive once the leading arm has 2,000 impressions, every active arm has finished its learning phase, and either it's the best arm with 95% probability, or the most it could be losing to another arm is under 1% (this handles near-ties).
 - **Drift.** A discounted variant halves old evidence every 30 minutes, so it notices when an ad's performance changes.
 
 ### Simulated visitors
@@ -156,7 +158,8 @@ The full design, including the data model, failure handling and the personalizat
 - [x] Live bot runner, checked against the offline simulator
 - [x] Stats page with experiment history (new live or bots experiment, view, make active, delete) and a saved run for when the server is down
 - [x] Deployment files: one Docker image, `compose.prod.yml` with Caddy for HTTPS, CI and Pages workflows, tested locally end to end
-- [ ] Put it online: GitHub Pages frontend, API on an Azure for Students VM ([docs/DEPLOY.md](docs/DEPLOY.md))
+- [x] Put it online: GitHub Pages frontend, API on an Azure for Students VM ([docs/DEPLOY.md](docs/DEPLOY.md))
+- [x] Learning phase of 10 showings per ad, and no repeated photo on screen
 - [ ] Personalization by visitor segment, with a hierarchical prior
 
 ## Running it

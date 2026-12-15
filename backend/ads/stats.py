@@ -16,7 +16,7 @@ from django.conf import settings
 from django.db.models import Count
 from django.utils import timezone
 
-from adbandit import StoppingRule, figures, load_scenario
+from adbandit import LEARNING_SHOWINGS, StoppingRule, figures, load_scenario
 from ads import experiments, store
 from ads.catalog import catalog
 from ads.models import Click, Experiment, Impression
@@ -63,6 +63,8 @@ def _summary(exp: int) -> dict:
                 "photo_type": a.photo_type,
                 "style": a.style,
                 "status": "active" if state.active[i] else "paused",
+                # Still in the learning phase: shown first, before Thompson sampling may push it aside.
+                "learning": bool(state.active[i] and state.showings()[i] < LEARNING_SHOWINGS),
                 "served": int(counts.get(f"{i}:n", 0)),
                 "impressions": n,
                 "clicks": int(state.clicks[i]),
@@ -88,6 +90,7 @@ def _summary(exp: int) -> dict:
         "impressions": int(state.impressions.sum()),
         "clicks": int(state.clicks.sum()),
         "dismissals": int(state.dismissals.sum()),
+        "learning_showings": LEARNING_SHOWINGS,
     }
 
 

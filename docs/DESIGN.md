@@ -153,7 +153,7 @@ That makes 10 photos × 4 styles = 40 creatives, each 18–110 KB.
 
 SVG is used instead of GIF because a GIF holds only 256 colors, which bands photos badly, and a 15-second photo GIF would weigh several MB. In the SVG the photo keeps full JPEG quality and only the banner animates.
 
-**Choosing a creative.** The bandit chooses arms, not individual photos. When an arm is picked, the server shows one of that arm's five creatives at random. The posterior therefore describes "worn photo with a classic fading banner" as a class. The bots react to the arm, not to the specific photo, which is a simplification: real visitors would like some photos more than others.
+**Choosing a creative.** The bandit chooses arms, not individual photos. When an arm is picked, the server shows one of that arm's five creatives at random, skipping any photo on screen: the page sends the photos it is showing (the one being replaced and the one beside it), so a slot never repeats its last photo and the two slots never show the same photo. The rule never looks at the posterior and treats every photo of an arm alike, so on average each photo is still shown equally often and the arms are compared fairly. A test checks this over 20,000 refills. The posterior therefore describes "worn photo with a classic fading banner" as a class. The bots react to the arm, not to the specific photo, which is a simplification: real visitors would like some photos more than others.
 
 ### 3.3 Links
 
@@ -197,11 +197,14 @@ A request names the slots it wants filled, `sides = [left, right]` or just one s
 1. Read (α_a, β_a) for every active arm of the active experiment, in one `HGETALL`.
 2. Draw one sample θ̃_a ~ Beta(α_a, β_a) per arm.
 3. Put arms this user dismissed, and the arm already showing in the other slot, at the back of the line (section 7.3). They're used only if there aren't enough other arms.
-4. Take the arms with the largest θ̃_a, one per requested slot. For a pair this is multiple-play Thompson sampling, and it can't put the same ad in both slots.
-5. For a pair, pick left/right at random with probability ½ each. A single-slot request goes to the slot that asked, which is random enough: which slot gets clicked or dismissed doesn't depend on the arm the bandit picks next.
-6. Return the ads with fresh `impression_id`s, and push one `impression` event per ad to the Redis stream with the sampled θ̃, the position, the policy and the experiment.
+4. **Learning phase.** Any active arm shown fewer than 10 times (counting ads still in their window) takes a slot first, least shown first. A visitor's dismissed arms are never forced this way.
+5. Fill the remaining slots with the arms with the largest θ̃_a. For a pair this is multiple-play Thompson sampling, and it can't put the same ad in both slots.
+6. For a pair, pick left/right at random with probability ½ each. A single-slot request goes to the slot that asked, which is random enough: which slot gets clicked or dismissed doesn't depend on the arm the bandit picks next.
+7. Return the ads with fresh `impression_id`s, and push one `impression` event per ad to the Redis stream with the sampled θ̃, the position, the policy and the experiment.
 
 The page never ends up with an empty slot. Even a visitor who has dismissed every arm still gets two ads, and the guardrail never pauses so many arms that fewer than two remain (section 7.1).
+
+**Why a learning phase.** Thompson sampling can starve a good arm that starts badly. On the live site the best ad (true rate 8.7%) got no clicks in its first 42 showings, which happens about 2% of the time. Its posterior mean fell to 1%, it was then drawn less than 1% of the time, and so it rarely got the clicks it needed to recover. Ten guaranteed showings per arm cost about 80 showings at the start of an experiment.
 
 ### 4.4 Attribution window
 
@@ -284,7 +287,7 @@ Every 10 s the worker estimates the following from 10,000 joint posterior draws:
 - **P(best)_a**, the fraction of draws in which arm a has the highest θ.
 - **Potential value remaining**, the 95th percentile of `(max_a θ_a − θ_leader) / θ_leader` across the draws, where the leader is the arm with the highest P(best).
 
-The experiment is **conclusive** when the leader has at least a minimum number of impressions (2,000 for the full scenario) and either:
+The experiment is **conclusive** when the leader has at least a minimum number of impressions (2,000 for the full scenario), every active arm has at least 10 finished windows (the learning phase), and either:
 
 - P(best)_leader ≥ 0.95, or
 - potential value remaining < 1%. This second condition handles near-ties, where two arms are so close that picking either one costs almost nothing, so waiting for P(best) to reach 0.95 could take indefinitely.

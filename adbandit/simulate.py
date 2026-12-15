@@ -133,6 +133,7 @@ def simulate(
             book.add(imp)
             imp_ids.append(imp.id)
             traffic_interval[arm] += 1
+            state.served[arm] += 1
             pos_imps[_POSITIONS.index(position), arm] += 1
         for r in bot.react(arms, positions, pop, scenario, rng_react):
             push(t + r.delay, _CLICK if r.kind == "click" else _DISMISS, (imp_ids[r.slot], bot.user_id))

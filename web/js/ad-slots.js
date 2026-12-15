@@ -31,9 +31,10 @@ async function loadSvg(path) {
  *
  * Options:
  *   slots      {left: HTMLElement, right: HTMLElement}
- *   nextAds    ({sides, showing}) => Promise<{[side]: Ad}>
+ *   nextAds    ({sides, showing, previous}) => Promise<{[side]: Ad}>
  *              `sides` are the slots to fill; `showing` maps any other slot to the ad it keeps,
- *              so the server can avoid showing the same arm twice.
+ *              so the server can avoid showing the same arm twice; `previous` maps each slot being
+ *              filled to the ad it is replacing, so the new ad uses a different photo.
  *   rotationMs time each ad stays on screen (default 15000)
  *   fadeMs     crossfade duration (default 600)
  *   onShow(sides, ads), onClick(side, ad), onDismiss(side, ad)
@@ -75,10 +76,15 @@ export class AdSlots {
   async #refill(sides) {
     for (const side of sides) this.#disarm(this.state[side]);
     const showing = {};
-    for (const side of SIDES) if (!sides.includes(side) && this.state[side]) showing[side] = this.state[side].ad;
+    const previous = {};
+    for (const side of SIDES) {
+      if (!this.state[side]) continue;
+      if (sides.includes(side)) previous[side] = this.state[side].ad;
+      else showing[side] = this.state[side].ad;
+    }
     let ads, elements;
     try {
-      ads = await this.nextAds({ sides, showing });
+      ads = await this.nextAds({ sides, showing, previous });
       elements = await Promise.all(sides.map((side) => this.#prepare(side, ads[side])));
     } catch (error) {
       console.error("could not load the next ads:", error);

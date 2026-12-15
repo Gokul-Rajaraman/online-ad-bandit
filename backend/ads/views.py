@@ -107,7 +107,10 @@ def health(request):
 @api
 @require_POST
 def slots(request):
-    """Body: {u, s?, sides?: ["left","right"], showing?: arm}. Returns one ad per requested side."""
+    """Body: {u, s?, sides?: ["left","right"], showing?: arm, avoid_photos?: [photo]}.
+
+    Returns one ad per requested side.
+    """
     body = _json_body(request)
     user = _uuid(body.get("u"), "u")
     session = _uuid(body["s"], "s") if body.get("s") else None
@@ -117,9 +120,14 @@ def slots(request):
     showing = body.get("showing")
     if showing is not None and (not isinstance(showing, int) or isinstance(showing, bool)):
         raise BadRequest("showing must be an arm id")
+    avoid_photos = body.get("avoid_photos", [])
+    if not isinstance(avoid_photos, list) or len(avoid_photos) > 4 or not all(isinstance(p, str) for p in avoid_photos):
+        raise BadRequest("avoid_photos must be a short list of photo names")
 
     started = time.perf_counter()
-    exp, ads = serving.serve(user, sides, showing, session=session, is_bot=_is_bot(request))
+    exp, ads = serving.serve(
+        user, sides, showing, session=session, is_bot=_is_bot(request), avoid_photos=avoid_photos
+    )
     serving.record_latency((time.perf_counter() - started) * 1000)
     return JsonResponse(
         {
@@ -132,6 +140,7 @@ def slots(request):
                     "arm": ad.arm,
                     "label": ad.label,
                     "src": ad.src,
+                    "photo": ad.photo,
                     "href": request.build_absolute_uri(f"/c/{ad.impression_id}?" + urlencode({"u": user})),
                 }
                 for ad in ads

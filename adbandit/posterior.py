@@ -21,7 +21,9 @@ class ArmState:
 
     `successes` and `failures` feed the posterior and may be discounted over time.
     `impressions`, `clicks` and `dismissals` are raw counts that are never discounted;
-    the guardrail, the stopping rule's minimum and the stats page use those.
+    the guardrail, the stopping rule's minimum and the stats page use those. `impressions` counts
+    finished click windows. `served` counts every ad shown, including ones whose window is still
+    open; the learning phase uses it so that a burst of requests doesn't all go to the same new ad.
     """
 
     def __init__(self, n_arms: int, prior: BetaPrior = BetaPrior()):
@@ -29,6 +31,7 @@ class ArmState:
         self.successes = np.zeros(n_arms)
         self.failures = np.zeros(n_arms)
         self.impressions = np.zeros(n_arms, dtype=np.int64)
+        self.served = np.zeros(n_arms, dtype=np.int64)
         self.clicks = np.zeros(n_arms, dtype=np.int64)
         self.dismissals = np.zeros(n_arms, dtype=np.int64)
         self.active = np.ones(n_arms, dtype=bool)
@@ -56,6 +59,10 @@ class ArmState:
         np.add.at(self.impressions, arms, 1)
         np.add.at(self.clicks, arms, rewards)
 
+    def showings(self) -> np.ndarray:
+        """Ads shown per arm: the served count, or finished windows if nothing set `served`."""
+        return np.maximum(self.served, self.impressions)
+
     def record_dismissal(self, arm: int) -> None:
         self.dismissals[arm] += 1
 
@@ -81,6 +88,7 @@ class ArmState:
             "successes": self.successes.tolist(),
             "failures": self.failures.tolist(),
             "impressions": self.impressions.tolist(),
+            "served": self.served.tolist(),
             "clicks": self.clicks.tolist(),
             "dismissals": self.dismissals.tolist(),
             "active": self.active.tolist(),
@@ -92,6 +100,7 @@ class ArmState:
         state.successes = np.array(data["successes"], dtype=float)
         state.failures = np.array(data["failures"], dtype=float)
         state.impressions = np.array(data["impressions"], dtype=np.int64)
+        state.served = np.array(data.get("served", data["impressions"]), dtype=np.int64)
         state.clicks = np.array(data["clicks"], dtype=np.int64)
         state.dismissals = np.array(data["dismissals"], dtype=np.int64)
         state.active = np.array(data["active"], dtype=bool)

@@ -61,6 +61,55 @@ def test_single_slot_request_avoids_the_arm_still_showing(client, exp, user, clo
         assert len(ads) == 1 and ads[0]["side"] == "right" and ads[0]["arm"] != 0
 
 
+def test_an_ad_still_in_its_learning_phase_gets_a_slot(client, exp, user, clock, r):
+    # Arm 0 is far ahead and every arm has 500 showings, except arm 5, which has 4 and no clicks.
+    counts = {}
+    for arm in range(8):
+        n, s = (4, 0) if arm == 5 else (500, 60 if arm == 0 else 15)
+        counts.update({f"{arm}:n": n, f"{arm}:s": s, f"{arm}:f": n - s})
+    r.hset(store.arms_key(exp.id), mapping=counts)
+    for _ in range(20):
+        assert 5 in {ad["arm"] for ad in get_slots(client, str(uuid.uuid4()))["ads"]}
+
+    r.hset(store.arms_key(exp.id), mapping={"5:n": 10, "5:f": 10})  # learning phase over
+    shown = sum(5 in {ad["arm"] for ad in get_slots(client, str(uuid.uuid4()))["ads"]} for _ in range(40))
+    assert shown < 10
+
+
+def test_new_ads_never_repeat_a_photo_on_screen(client, exp, user, clock):
+    ads = get_slots(client, user)["ads"]
+    assert ads[0]["photo"] != ads[1]["photo"]
+    for _ in range(60):
+        left, right = ads
+        new = get_slots(client, user, sides=["left"], showing=right["arm"],
+                        avoid_photos=[right["photo"], left["photo"]])["ads"][0]
+        assert new["photo"] not in {left["photo"], right["photo"]}
+        ads = [new, right]
+
+
+def test_photo_rule_keeps_every_photo_equally_likely():
+    """Skipping on-screen photos doesn't favour any photo of an arm, so the arms stay comparable."""
+    import numpy as np
+
+    creatives = [(i, f"c{i}.svg", f"p{i}.jpg") for i in range(5)]
+    g = np.random.default_rng(0)
+    counts = dict.fromkeys(range(5), 0)
+    previous = {"left": creatives[0], "right": creatives[1]}
+    for _ in range(20000):
+        side = "left" if g.random() < 0.5 else "right"
+        other = previous["right" if side == "left" else "left"]
+        pick = serving.pick_creative(creatives, {previous[side][2], other[2]}, g)
+        counts[pick[0]] += 1
+        previous[side] = pick
+    shares = np.array(list(counts.values())) / 20000
+    assert np.all(np.abs(shares - 0.2) < 0.01)
+
+
+def test_avoid_photos_must_be_a_short_list(client, exp, user):
+    resp = post(client, "/api/slots", {"u": user, "avoid_photos": "x.jpg"})
+    assert resp.status_code == 400
+
+
 def test_bad_requests_are_rejected(client, exp, user):
     assert post(client, "/api/slots", {}).status_code == 400
     assert post(client, "/api/slots", {"u": "not-a-uuid"}).status_code == 400

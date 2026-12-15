@@ -19,7 +19,7 @@ class CatalogArm:
     short_label: str  # e.g. "Worn · classic fade", for tight spaces
     photo_type: str
     style: str
-    creatives: tuple[tuple[int, str], ...]  # (creative id, path)
+    creatives: tuple[tuple[int, str, str], ...]  # (creative id, path, photo file)
 
 
 def load_catalog(path=None) -> int:
@@ -50,7 +50,7 @@ def catalog() -> tuple[CatalogArm, ...]:
     """Arms in id order, cached for the life of the process (the catalog never changes at runtime)."""
     arms = []
     for arm in Arm.objects.prefetch_related("creatives").order_by("id"):
-        creatives = tuple((c.id, c.path) for c in sorted(arm.creatives.all(), key=lambda c: c.path))
+        creatives = tuple((c.id, c.path, c.photo) for c in sorted(arm.creatives.all(), key=lambda c: c.path))
         photo = "Worn" if arm.photo_type == "wearing" else "Shoe only"
         short = f"{photo} · {arm.style.replace('_', ' ')}"
         arms.append(CatalogArm(arm.id, arm.label, short, arm.photo_type, arm.style, creatives))

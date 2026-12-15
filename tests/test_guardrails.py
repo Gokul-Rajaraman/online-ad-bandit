@@ -50,3 +50,13 @@ def test_guardrail_never_pauses_below_two_active_arms():
     assert paused == [0, 1]  # worst first, and two arms stay active
     active[paused] = False
     assert guard.arms_to_pause(impressions, dismissals, active, keep_at_least=2) == []
+
+
+def test_no_winner_while_an_active_arm_is_still_learning():
+    rule = StoppingRule(min_leader_impressions=2000)
+    state = state_with([0.08, 0.05, 0.03, 0.02], 5000)
+    state.impressions[3] = 5  # arm 3 has only 5 finished windows
+    rng = np.random.default_rng(0)
+    assert not rule.evaluate(state, rng).conclusive
+    state.active[3] = False  # a paused arm doesn't hold the experiment open
+    assert rule.evaluate(state, rng).conclusive

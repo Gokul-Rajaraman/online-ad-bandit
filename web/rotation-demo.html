@@ -57,17 +57,23 @@
       logBox.scrollTop = logBox.scrollHeight;
     };
 
-    // Stand-in for the API: random arms, never the arm already showing in the other slot.
-    async function nextAds({ sides, showing }) {
+    // Stand-in for the API: random arms, never the arm already showing in the other slot, and never
+    // a photo that is on screen now (the one being replaced or the one beside it).
+    async function nextAds({ sides, showing, previous = {} }) {
       const taken = new Set(Object.values(showing).map((ad) => ad.arm));
+      const photos = new Set([...Object.values(showing), ...Object.values(previous)].map((ad) => ad.photo));
       const arms = catalog.arms.filter((arm) => !taken.has(arm.id)).sort(() => Math.random() - 0.5);
       const ads = {};
       sides.forEach((side, i) => {
         const arm = arms[i];
-        const creative = arm.creatives[Math.floor(Math.random() * arm.creatives.length)];
+        const allowed = arm.creatives.filter((c) => !photos.has(c.photo));
+        const pool = allowed.length ? allowed : arm.creatives;
+        const creative = pool[Math.floor(Math.random() * pool.length)];
+        photos.add(creative.photo);
         ads[side] = {
           arm: arm.id,
           label: arm.label,
+          photo: creative.photo,
           creative: CREATIVE_BASE + creative.path,
           href: `demo-ad.html?ad=${encodeURIComponent(arm.label)}`,
         };

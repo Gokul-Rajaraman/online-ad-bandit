@@ -176,7 +176,7 @@ function renderLeaderboard(data) {
     rows
       .map((a) => {
         const cls = [a.arm === data.leader ? "leader" : "", a.status === "paused" ? "paused" : ""].join(" ");
-        return `<tr class="${cls}"><td title="${esc(a.label)}">${esc(a.short_label)}</td><td>${a.status}</td>
+        return `<tr class="${cls}"><td title="${esc(a.label)}">${esc(a.short_label)}</td><td>${a.learning ? `learning, ${num(a.served)} of ${data.learning_showings}` : a.status}</td>
           <td class="num">${pct(a.posterior_mean, 2)}</td>
           <td class="num">${pct(a.ci95[0], 1)} to ${pct(a.ci95[1], 1)}</td>
           <td class="num">${num(a.served)}</td><td class="num">${num(a.clicks)}</td>

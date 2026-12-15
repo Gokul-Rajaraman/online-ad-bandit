@@ -5,7 +5,7 @@ so the same functions run behind the Django API and inside the offline simulator
 """
 
 from adbandit.posterior import ArmState, BetaPrior, BestArmSummary, best_arm_summary
-from adbandit.policies import POLICIES, Policy, make_policy
+from adbandit.policies import LEARNING_SHOWINGS, POLICIES, Policy, make_policy
 from adbandit.guardrails import DismissGuardrail, StopCheck, StoppingRule
 from adbandit.attribution import AttributionBook, ClickOutcome, Impression
 from adbandit.scenarios import DriftEvent, Scenario, load_scenario
@@ -19,6 +19,7 @@ __all__ = [
     "DismissGuardrail",
     "DriftEvent",
     "Impression",
+    "LEARNING_SHOWINGS",
     "POLICIES",
     "Policy",
     "Scenario",

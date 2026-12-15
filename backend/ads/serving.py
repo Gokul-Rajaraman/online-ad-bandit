@@ -59,6 +59,7 @@ def state_from_redis(n_arms: int, counts: dict, status: dict) -> ArmState:
         state.failures[a] = f
         state.clicks[a] = s
         state.impressions[a] = s + f
+        state.served[a] = int(counts.get(f"{a}:n", 0))
         state.dismissals[a] = int(counts.get(f"{a}:d", 0))
         state.active[a] = status.get(str(a)) != "paused"
     return state
@@ -71,13 +72,28 @@ class ServedAd:
     arm: int
     label: str
     src: str
+    photo: str
 
 
-def serve(user: str, sides=SIDES, showing=None, session=None, is_bot=False) -> tuple[int, list[ServedAd]]:
+def pick_creative(creatives, avoid_photos, g: np.random.Generator):
+    """One of the arm's creatives at random, skipping photos in `avoid_photos` when it can.
+
+    The choice never depends on the posterior, and every photo of an arm is treated alike, so each
+    photo stays equally likely on average and the arms are still compared fairly.
+    """
+    allowed = [c for c in creatives if c[2] not in avoid_photos] or list(creatives)
+    return allowed[int(g.integers(len(allowed)))]
+
+
+def serve(
+    user: str, sides=SIDES, showing=None, session=None, is_bot=False, avoid_photos=()
+) -> tuple[int, list[ServedAd]]:
     """Pick one ad per requested side from the active experiment and open their click windows.
 
     `showing` is the arm still on screen in the other slot, if any. It's avoided like a dismissed
-    arm: used only if nothing else is left.
+    arm: used only if nothing else is left. `avoid_photos` are the photos on screen now (the ones
+    being replaced and the one staying); the new ads use other photos, and never the same photo
+    side by side.
     """
     r = store.client()
     exp = r.get(store.ACTIVE)
@@ -106,10 +122,12 @@ def serve(user: str, sides=SIDES, showing=None, session=None, is_bot=False) -> t
     t = store.now()
     deadline = t + settings.CLICK_WINDOW_SECONDS
     served = []
+    photos_used = set(avoid_photos)
     pipe = r.pipeline(transaction=True)
     for arm, side in zip(picks, positions):
         imp_id = str(uuid.uuid4())
-        creative_id, path = arms[arm].creatives[int(g.integers(len(arms[arm].creatives)))]
+        creative_id, path, photo = pick_creative(arms[arm].creatives, photos_used, g)
+        photos_used.add(photo)
         theta = float(draws[arm])  # the posterior draw that won this slot
         fields = {
             "experiment": exp,
@@ -135,7 +153,7 @@ def serve(user: str, sides=SIDES, showing=None, session=None, is_bot=False) -> t
                 "policy": POLICY.name,
             },
         )
-        served.append(ServedAd(side, imp_id, arm, arms[arm].label, path))
+        served.append(ServedAd(side, imp_id, arm, arms[arm].label, path, photo))
     pipe.execute()
     served.sort(key=lambda ad: SIDES.index(ad.side))
     return exp, served

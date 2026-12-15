@@ -7,6 +7,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.special import betaincc
 
+from adbandit.policies import LEARNING_SHOWINGS
 from adbandit.posterior import ArmState, best_arm_summary
 
 
@@ -57,16 +58,23 @@ class StopCheck:
 
 @dataclass(frozen=True)
 class StoppingRule:
-    """Conclusive once the leader has enough data and either P(best) or value remaining is decisive."""
+    """Conclusive once the leader has enough data and either P(best) or value remaining is decisive.
+
+    Every active arm also needs `min_arm_impressions` finished windows (the learning phase), so no
+    arm is ruled out before it has had a fair test.
+    """
 
     min_leader_impressions: int = 2000
+    min_arm_impressions: int = LEARNING_SHOWINGS
     p_best_threshold: float = 0.95
     value_remaining_threshold: float = 0.01
     n_draws: int = 10_000
 
     def evaluate(self, state: ArmState, rng: np.random.Generator) -> StopCheck:
         summary = best_arm_summary(state.alpha, state.beta, rng, state.active, self.n_draws)
-        enough = state.impressions[summary.leader] >= self.min_leader_impressions
+        enough = state.impressions[summary.leader] >= self.min_leader_impressions and bool(
+            np.all(state.impressions[state.active] >= self.min_arm_impressions)
+        )
         reason = ""
         if enough and summary.p_best[summary.leader] >= self.p_best_threshold:
             reason = "p_best"
