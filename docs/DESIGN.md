@@ -206,6 +206,8 @@ The page never ends up with an empty slot. Even a visitor who has dismissed ever
 
 **Why a learning phase.** Thompson sampling can starve a good arm that starts badly. On the live site the best ad (true rate 8.7%) got no clicks in its first 42 showings, which happens about 2% of the time. Its posterior mean fell to 1%, it was then drawn less than 1% of the time, and so it rarely got the clicks it needed to recover. Ten guaranteed showings per arm cost about 80 showings at the start of an experiment.
 
+In the simulator (100 one-hour runs of the demo scenario each, with and without the learning phase) it made no measurable difference: regret 126 against 125 clicks lost, a conclusive result after a median of 4.3 minutes in both, and 99 of 100 runs named the right ad in both. With 150,000 showings an hour, an unlucky ad recovers by itself within minutes; the learning phase matters on a quiet live site, where recovery takes far longer. Ten showings is a light guard: an ad with an 8.7% click rate still gets no clicks in 10 showings about 40% of the time.
+
 ### 4.4 Attribution window
 
 - The worker adds every impression to a Redis sorted set `pending`, scored by its deadline, `served_at + W`.
